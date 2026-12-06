@@ -1,11 +1,14 @@
 import '../../../models/batch_model.dart';
 import '../../academy/presentation/batch_formation_screen.dart';
+import '../../academy/presentation/widgets/registered_player_enroll_dialog.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/sports_registry.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../design_system/colors/app_colors.dart';
 import '../../../core/widgets/gradient_button.dart';
 import '../../../services/providers.dart';
@@ -884,10 +887,15 @@ class _BatchRosterModal extends ConsumerStatefulWidget {
 
 class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final DateTime _attendanceDate = DateTime.now();
+  DateTime _attendanceDate = DateTime.now();
   final Map<String, bool> _attendanceState = {};
   final Map<String, bool> _lateState = {};
   bool _isSavingAttendance = false;
+  bool _isEditingAttendance = false;
+  String? _syncedDateKey;
+  bool? _syncedHasDoc;
+  int? _syncedTimestampMs;
+  String _syncedStudentSig = '';
 
   @override
   void initState() {
@@ -903,254 +911,227 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
 
   String get _dateKey => DateFormat('yyyy-MM-dd').format(_attendanceDate);
 
-  void _showEnrollStudentDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final contactCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void _selectAttendanceDate(DateTime date) {
+    setState(() {
+      _attendanceDate = DateTime(date.year, date.month, date.day);
+      _isEditingAttendance = false;
+      _syncedDateKey = null;
+    });
+  }
 
+  Future<void> _pickAttendanceDate() async {
     final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final remainingDays = (daysInMonth - now.day + 1).clamp(1, daysInMonth);
-    final proRatedFee = ((widget.monthlyFee * remainingDays) / daysInMonth).roundToDouble();
-
-    bool isProRated = now.day > 5;
-    bool isCashAtDesk = false;
-
-    showDialog(
+    final picked = await showDatePicker(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final effectiveFee = isProRated ? proRatedFee : widget.monthlyFee;
+      initialDate: _attendanceDate.isAfter(now) ? now : _attendanceDate,
+      firstDate: DateTime(2024, 1, 1),
+      lastDate: DateTime(now.year, now.month, now.day),
+    );
+    if (picked != null && mounted) {
+      _selectAttendanceDate(picked);
+    }
+  }
 
-          return AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF141926) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(
-              'Enroll Athlete in ${widget.batchName}',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: isDark ? Colors.white : Colors.black87),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+  void _showAttendanceHistorySheet(
+    BuildContext context,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> historyDocs,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? Colors.white : Colors.black87;
+    final textSecondary = isDark ? Colors.white60 : Colors.black54;
+    final accentColor = isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary;
+    final surfaceBg = isDark ? const Color(0xFF141A26) : Colors.white;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surfaceBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.72),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  TextField(
-                    controller: nameCtrl,
-                    style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                    decoration: const InputDecoration(
-                      labelText: 'Athlete Full Name *',
-                      prefixIcon: Icon(Icons.person_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                    decoration: const InputDecoration(
-                      labelText: 'Phone Number',
-                      prefixIcon: Icon(Icons.phone_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: contactCtrl,
-                    style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                    decoration: const InputDecoration(
-                      labelText: 'Parent / Emergency Contact *',
-                      prefixIcon: Icon(Icons.contact_phone_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'ADMISSION & FEE CALCULATION',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: isDark ? Colors.white60 : Colors.black54,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Text(
-                            'Full (₹${widget.monthlyFee.toInt()})',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: !isProRated ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
-                            ),
-                          ),
-                          selected: !isProRated,
-                          selectedColor: const Color(0xFF00E5FF),
-                          onSelected: (val) {
-                            if (val) setDialogState(() => isProRated = false);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Text(
-                            'Pro-Rated (${remainingDays}d: ₹${proRatedFee.toInt()})',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: isProRated ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
-                            ),
-                          ),
-                          selected: isProRated,
-                          selectedColor: const Color(0xFF00E5FF),
-                          onSelected: (val) {
-                            if (val) setDialogState(() => isProRated = true);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.2)),
-                    ),
-                    child: Text(
-                      isProRated
-                          ? '📅 Mid-month admission: Calculated for remaining $remainingDays of $daysInMonth days in current month (₹${proRatedFee.toInt()}).'
-                          : '📅 Standard full calendar month admission fee (₹${widget.monthlyFee.toInt()}).',
-                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0D111A) : Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isCashAtDesk
-                            ? AppColors.success.withValues(alpha: 0.6)
-                            : (isDark ? Colors.white12 : Colors.black12),
-                      ),
-                    ),
-                    child: Row(
+                  Icon(Icons.history_rounded, color: accentColor, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          isCashAtDesk ? Icons.check_circle_rounded : Icons.point_of_sale_rounded,
-                          color: isCashAtDesk ? AppColors.success : const Color(0xFF00E5FF),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Paid Offline Cash at Front Desk',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : Colors.black87,
-                                ),
-                              ),
-                              Text(
-                                isCashAtDesk
-                                    ? '✅ Reconciled & logged in academy ledger'
-                                    : 'Parent will be billed via parent app notification',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: isCashAtDesk ? AppColors.success : (isDark ? Colors.white54 : Colors.black54),
-                                ),
-                              ),
-                            ],
+                        Text(
+                          'Attendance History',
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        Switch.adaptive(
-                          value: isCashAtDesk,
-                          activeTrackColor: AppColors.success,
-                          onChanged: (val) => setDialogState(() => isCashAtDesk = val),
+                        Text(
+                          'Select any recorded date to view or update its attendance',
+                          style: TextStyle(color: textSecondary, fontSize: 11.5),
                         ),
                       ],
                     ),
                   ),
+                  IconButton(
+                    icon: Icon(Icons.close_rounded, color: textSecondary),
+                    onPressed: () => Navigator.pop(sheetCtx),
+                  ),
                 ],
               ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
-                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty) {
-                    if (mounted && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please enter an athlete name.'),
-                          backgroundColor: AppColors.danger,
-                        ),
-                      );
-                    }
-                    return;
-                  }
-                  try {
-                    await ref.read(academyServiceProvider).enrollStudentInBatch(
-                      batchId: widget.batchId,
-                      academyId: widget.academyId,
-                      studentName: nameCtrl.text.trim(),
-                      studentPhone: phoneCtrl.text.trim(),
-                      studentEmail: emailCtrl.text.trim(),
-                      emergencyContact: contactCtrl.text.trim(),
-                      paymentMode: isCashAtDesk ? 'cash_at_desk' : 'online_app',
-                      admissionType: isProRated ? 'pro_rated' : 'full_month',
-                      feePaid: effectiveFee,
-                      proRatedDays: isProRated ? remainingDays : null,
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (mounted && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${nameCtrl.text.trim()} enrolled! ${isCashAtDesk ? "Cash ₹${effectiveFee.toInt()} reconciled at front desk." : "Billed ₹${effectiveFee.toInt()} via app."}',
+              const SizedBox(height: 10),
+              if (historyDocs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Center(
+                    child: Text(
+                      'No attendance records saved yet for this batch.',
+                      style: TextStyle(color: textSecondary, fontSize: 13),
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: historyDocs.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final hDoc = historyDocs[idx];
+                      final hData = hDoc.data();
+                      final dateStr = hData['date'] as String? ?? hDoc.id;
+                      final parsedDate = DateTime.tryParse(dateStr);
+                      final isSelected = dateStr == _dateKey;
+                      final recordsMap = (hData['records'] as Map<String, dynamic>?) ?? const {};
+                      final lateMap = (hData['lateRecords'] as Map<String, dynamic>?) ?? const {};
+                      final presentCount = (hData['totalPresent'] as num?)?.toInt() ??
+                          recordsMap.values.where((v) => v == true).length;
+                      final totalCount = (hData['totalStudents'] as num?)?.toInt() ?? recordsMap.length;
+                      final lateCount = (hData['totalLate'] as num?)?.toInt() ??
+                          lateMap.values.where((v) => v == true).length;
+                      final absentCount = (totalCount - presentCount).clamp(0, totalCount);
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: parsedDate == null
+                            ? null
+                            : () {
+                                Navigator.pop(sheetCtx);
+                                _selectAttendanceDate(parsedDate);
+                              },
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? accentColor.withValues(alpha: 0.12)
+                                : (isDark ? const Color(0xFF0F141E) : Colors.grey.shade100),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? accentColor
+                                  : (isDark ? Colors.white12 : Colors.black12),
+                            ),
                           ),
-                          backgroundColor: AppColors.success,
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: accentColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  parsedDate != null
+                                      ? DateFormat('dd MMM yyyy').format(parsedDate)
+                                      : dateStr,
+                                  style: TextStyle(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      '$presentCount/$totalCount Present',
+                                      style: const TextStyle(
+                                        color: AppColors.success,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (absentCount > 0)
+                                      Text(
+                                        '$absentCount Absent',
+                                        style: const TextStyle(
+                                          color: AppColors.danger,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                    if (lateCount > 0)
+                                      Text(
+                                        '$lateCount Late',
+                                        style: TextStyle(
+                                          color: isDark ? Colors.amber : AppColors.warning,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 11.5,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                isSelected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                                size: 18,
+                                color: isSelected ? accentColor : textSecondary,
+                              ),
+                            ],
+                          ),
                         ),
                       );
-                    }
-                  } catch (e) {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.danger),
-                      );
-                    }
-                  }
-                },
-                child: Text('Enroll Athlete (₹${effectiveFee.toInt()})', style: const TextStyle(fontWeight: FontWeight.w800)),
-              ),
+                    },
+                  ),
+                ),
             ],
-          );
-        },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showEnrollStudentDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => RegisteredPlayerEnrollDialog(
+        academyId: widget.academyId,
+        batchId: widget.batchId,
+        batchName: widget.batchName,
+        sport: widget.sport,
+        monthlyFee: widget.monthlyFee,
       ),
     );
   }
@@ -1181,6 +1162,8 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
 
   Future<void> _saveAttendance() async {
     setState(() => _isSavingAttendance = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final wasEditing = _isEditingAttendance;
     try {
       await ref.read(academyServiceProvider).saveBatchAttendance(
         batchId: widget.batchId,
@@ -1189,13 +1172,24 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
         lateRecords: _lateState,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Attendance recorded for $_dateKey!'), backgroundColor: AppColors.success),
+        setState(() {
+          _isEditingAttendance = false;
+          _syncedDateKey = null;
+        });
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              wasEditing
+                  ? 'Attendance updated for $_dateKey!'
+                  : 'Attendance saved & locked for $_dateKey!',
+            ),
+            backgroundColor: AppColors.success,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.danger),
         );
       }
@@ -1303,6 +1297,10 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
           itemCount: docs.length,
           itemBuilder: (context, index) {
             final data = docs[index].data();
+            final studentPlayerId = (data['playerId'] as String?)?.isNotEmpty == true
+                ? data['playerId'] as String
+                : docs[index].id;
+            final avatarUrl = data['avatarUrl'] as String? ?? data['photoUrl'] as String?;
             final name = data['name'] as String? ?? 'Athlete';
             final phone = data['phone'] as String? ?? '';
             final email = data['email'] as String? ?? '';
@@ -1313,20 +1311,25 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF141A26) : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06)),
               ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                    foregroundColor: const Color(0xFF00E5FF),
-                    child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(width: 12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => context.push('/profile/$studentPlayerId'),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        userId: studentPlayerId,
+                        name: name,
+                        photoUrl: avatarUrl,
+                        size: 40,
+                      ),
+                      const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1379,6 +1382,8 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                   ),
                 ],
               ),
+                ),
+              ),
             );
           },
         );
@@ -1389,8 +1394,11 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
   Widget _buildAttendanceTab(bool isDark, Color textPrimary, Color textSecondary) {
     final accentColor = isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary;
     final lateAccent = isDark ? Colors.amber : AppColors.warning;
+    final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final academyService = ref.watch(academyServiceProvider);
+
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: ref.watch(academyServiceProvider).getBatchStudents(widget.batchId),
+      stream: academyService.getBatchStudents(widget.batchId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator(color: accentColor));
@@ -1398,186 +1406,477 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) {
           return Center(
-            child: Text('Enroll athletes first to take attendance.', style: TextStyle(color: textSecondary)),
+            child: Text('Enroll registered athletes first to take attendance.', style: TextStyle(color: textSecondary)),
           );
         }
 
-        for (final doc in docs) {
-          _attendanceState.putIfAbsent(doc.id, () => true);
-        }
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: academyService.getBatchAttendance(widget.batchId, _dateKey),
+          builder: (context, attSnap) {
+            final attExists = attSnap.hasData && attSnap.data!.exists;
+            final attData = attSnap.data?.data();
+            final tsMs = (attData?['recordedAt'] as Timestamp?)?.millisecondsSinceEpoch ?? -1;
+            final studentSig = docs.map((d) => d.id).join(',');
 
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(Icons.calendar_month_rounded, size: 16, color: textSecondary),
-                  const SizedBox(width: 6),
-                  Text('Date: $_dateKey', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
-                  const Spacer(),
-                  Text('${_attendanceState.values.where((v) => v).length} / ${docs.length} Present',
-                      style: TextStyle(color: accentColor, fontWeight: FontWeight.w700, fontSize: 12)),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.done_all_rounded, size: 14),
-                    label: const Text('Mark All Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accentColor,
-                      side: BorderSide(color: accentColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        for (final doc in docs) {
-                          _attendanceState[doc.id] = true;
-                        }
-                      });
-                    },
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.clear_rounded, size: 14),
-                    label: const Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? Colors.white70 : Colors.black54,
-                      side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        for (final doc in docs) {
-                          _attendanceState[doc.id] = false;
-                          _lateState[doc.id] = false;
-                        }
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: docs.length,
-                itemBuilder: (context, index) {
-                  final data = docs[index].data();
-                  final studentId = docs[index].id;
-                  final name = data['name'] as String? ?? 'Athlete';
-                  final isPresent = _attendanceState[studentId] ?? true;
+            if (!_isEditingAttendance &&
+                (_syncedDateKey != _dateKey ||
+                    _syncedHasDoc != attExists ||
+                    _syncedTimestampMs != tsMs ||
+                    _syncedStudentSig != studentSig)) {
+              _syncedDateKey = _dateKey;
+              _syncedHasDoc = attExists;
+              _syncedTimestampMs = tsMs;
+              _syncedStudentSig = studentSig;
+              _attendanceState.clear();
+              _lateState.clear();
 
-                  final isLate = _lateState[studentId] ?? false;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF141A26) : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(12),
-                      border: isLate ? Border.all(color: lateAccent.withValues(alpha: 0.5)) : null,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: CheckboxListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                            value: isPresent,
-                            activeColor: accentColor,
-                            checkColor: isDark ? Colors.black : Colors.white,
-                            title: Text(name, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600, fontSize: 13.5)),
-                            subtitle: Text(
-                              isLate ? 'Late Arrival' : (isPresent ? 'Present' : 'Absent'),
-                              style: TextStyle(
-                                color: isLate ? lateAccent : (isPresent ? AppColors.success : AppColors.danger),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            onChanged: (val) {
-                              setState(() {
-                                _attendanceState[studentId] = val ?? false;
-                                if (val == false) _lateState[studentId] = false;
-                              });
-                            },
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 12),
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                final nowLate = !isLate;
-                                _lateState[studentId] = nowLate;
-                                if (nowLate) _attendanceState[studentId] = true;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: isLate ? lateAccent.withValues(alpha: 0.16) : (isDark ? Colors.white10 : Colors.black12),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isLate ? lateAccent : Colors.transparent,
-                                  width: 1,
+              final recordsMap = (attData?['records'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+              final lateMap = (attData?['lateRecords'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+
+              for (final doc in docs) {
+                if (attExists) {
+                  final present = recordsMap[doc.id] as bool? ?? false;
+                  _attendanceState[doc.id] = present;
+                  _lateState[doc.id] = present && (lateMap[doc.id] == true);
+                } else {
+                  _attendanceState[doc.id] = true;
+                  _lateState[doc.id] = false;
+                }
+              }
+            }
+
+            final bool isLocked = attExists && !_isEditingAttendance;
+            final bool canEdit = !isLocked;
+            final recordedRecords = (attData?['records'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
+
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: academyService.getBatchAttendanceHistory(widget.batchId),
+              builder: (context, historySnap) {
+                final historyDocs = historySnap.data?.docs ?? const [];
+
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              InkWell(
+                                onTap: _pickAttendanceDate,
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: accentColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.calendar_month_rounded, size: 15, color: accentColor),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _dateKey == todayKey
+                                            ? 'Today • $_dateKey'
+                                            : DateFormat('dd MMM yyyy').format(_attendanceDate),
+                                        style: TextStyle(color: textPrimary, fontWeight: FontWeight.w800, fontSize: 12),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(Icons.arrow_drop_down_rounded, size: 16, color: accentColor),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.schedule_rounded, size: 12, color: isLate ? lateAccent : textSecondary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Late',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: isLate ? lateAccent : textSecondary,
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: (attExists
+                                          ? (_isEditingAttendance ? lateAccent : AppColors.success)
+                                          : textSecondary)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      attExists
+                                          ? (_isEditingAttendance ? Icons.edit_rounded : Icons.lock_rounded)
+                                          : Icons.pending_actions_rounded,
+                                      size: 12,
+                                      color: attExists
+                                          ? (_isEditingAttendance ? lateAccent : AppColors.success)
+                                          : textSecondary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      attExists
+                                          ? (_isEditingAttendance ? 'EDITING' : 'SAVED')
+                                          : 'UNMARKED',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: attExists
+                                            ? (_isEditingAttendance ? lateAccent : AppColors.success)
+                                            : textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _showAttendanceHistorySheet(context, historyDocs),
+                                icon: const Icon(Icons.history_rounded, size: 14),
+                                label: Text(
+                                  'History (${historyDocs.length})',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: accentColor,
+                                  side: BorderSide(color: accentColor.withValues(alpha: 0.5)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                              if (isLocked)
+                                OutlinedButton.icon(
+                                  onPressed: () => setState(() => _isEditingAttendance = true),
+                                  icon: const Icon(Icons.edit_rounded, size: 14),
+                                  label: const Text('Modify', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: lateAccent,
+                                    side: BorderSide(color: lateAccent.withValues(alpha: 0.6)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                ),
+                              Text(
+                                '${_attendanceState.values.where((v) => v).length}/${docs.length} Present',
+                                style: TextStyle(color: accentColor, fontWeight: FontWeight.w700, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (historyDocs.isNotEmpty)
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: historyDocs.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 6),
+                          itemBuilder: (_, idx) {
+                            final hDoc = historyDocs[idx];
+                            final hData = hDoc.data();
+                            final dateStr = hData['date'] as String? ?? hDoc.id;
+                            final parsedDate = DateTime.tryParse(dateStr);
+                            final isSelected = dateStr == _dateKey;
+                            final records = (hData['records'] as Map<String, dynamic>?) ?? const {};
+                            final presentCount = (hData['totalPresent'] as num?)?.toInt() ??
+                                records.values.where((v) => v == true).length;
+                            final totalCount = (hData['totalStudents'] as num?)?.toInt() ?? records.length;
+
+                            return ChoiceChip(
+                              selected: isSelected,
+                              onSelected: parsedDate == null
+                                  ? null
+                                  : (_) => _selectAttendanceDate(parsedDate),
+                              selectedColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                              backgroundColor: isDark ? const Color(0xFF141A26) : Colors.grey.shade100,
+                              side: BorderSide(
+                                color: isSelected
+                                    ? (isDark ? AppColors.heroDarkCta : AppColors.heroLightCta)
+                                    : (isDark ? Colors.white12 : Colors.black12),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                '${parsedDate != null ? DateFormat('dd MMM').format(parsedDate) : dateStr} ($presentCount/$totalCount)',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected
+                                      ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                                      : textSecondary,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.done_all_rounded, size: 14),
+                            label: const Text('Mark All Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: accentColor,
+                              side: BorderSide(color: canEdit ? accentColor : accentColor.withValues(alpha: 0.25)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            onPressed: canEdit
+                                ? () {
+                                    setState(() {
+                                      for (final doc in docs) {
+                                        _attendanceState[doc.id] = true;
+                                      }
+                                    });
+                                  }
+                                : null,
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.clear_rounded, size: 14),
+                            label: const Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: isDark ? Colors.white70 : Colors.black54,
+                              side: BorderSide(
+                                color: canEdit
+                                    ? (isDark ? Colors.white24 : Colors.black26)
+                                    : (isDark ? Colors.white10 : Colors.black12),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            onPressed: canEdit
+                                ? () {
+                                    setState(() {
+                                      for (final doc in docs) {
+                                        _attendanceState[doc.id] = false;
+                                        _lateState[doc.id] = false;
+                                      }
+                                    });
+                                  }
+                                : null,
+                          ),
+                          if (isLocked)
+                            Text(
+                              'Locked • Tap Modify to update',
+                              style: TextStyle(fontSize: 11, color: textSecondary, fontWeight: FontWeight.w600),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: docs.length,
+                        itemBuilder: (context, index) {
+                          final data = docs[index].data();
+                          final studentId = docs[index].id;
+                          final name = data['name'] as String? ?? 'Athlete';
+                          final isPresent = _attendanceState[studentId] ?? (attExists ? false : true);
+                          final isLate = _lateState[studentId] ?? false;
+                          final unmarkedOnSavedDate = attExists && !recordedRecords.containsKey(studentId);
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF141A26) : Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(12),
+                              border: isLate ? Border.all(color: lateAccent.withValues(alpha: 0.5)) : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: CheckboxListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                                    value: isPresent,
+                                    activeColor: accentColor,
+                                    checkColor: isDark ? Colors.black : Colors.white,
+                                    title: Text(name, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                                    subtitle: Text(
+                                      isLate
+                                          ? 'Late Arrival'
+                                          : (isPresent
+                                              ? 'Present'
+                                              : (unmarkedOnSavedDate ? 'Not Recorded on $_dateKey' : 'Absent')),
+                                      style: TextStyle(
+                                        color: isLate
+                                            ? lateAccent
+                                            : (isPresent
+                                                ? AppColors.success
+                                                : (unmarkedOnSavedDate ? textSecondary : AppColors.danger)),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    onChanged: canEdit
+                                        ? (val) {
+                                            setState(() {
+                                              _attendanceState[studentId] = val ?? false;
+                                              if (val == false) _lateState[studentId] = false;
+                                            });
+                                          }
+                                        : null,
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: Opacity(
+                                    opacity: canEdit ? 1.0 : 0.55,
+                                    child: InkWell(
+                                      onTap: canEdit
+                                          ? () {
+                                              setState(() {
+                                                final nowLate = !isLate;
+                                                _lateState[studentId] = nowLate;
+                                                if (nowLate) _attendanceState[studentId] = true;
+                                              });
+                                            }
+                                          : null,
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: isLate
+                                              ? lateAccent.withValues(alpha: 0.16)
+                                              : (isDark ? Colors.white10 : Colors.black12),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isLate ? lateAccent : Colors.transparent,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.schedule_rounded, size: 12, color: isLate ? lateAccent : textSecondary),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Late',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: isLate ? lateAccent : textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          if (attExists && _isEditingAttendance) ...[
+                            OutlinedButton(
+                              onPressed: _isSavingAttendance
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _isEditingAttendance = false;
+                                        _syncedDateKey = null;
+                                      });
+                                    },
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
+                              child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              icon: _isSavingAttendance
+                                  ? SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                                      ),
+                                    )
+                                  : Icon(
+                                      isLocked
+                                          ? Icons.lock_rounded
+                                          : (_isEditingAttendance
+                                              ? Icons.save_rounded
+                                              : Icons.check_circle_rounded),
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                _isSavingAttendance
+                                    ? 'Saving...'
+                                    : (isLocked
+                                        ? 'Attendance Saved ($_dateKey)'
+                                        : (_isEditingAttendance
+                                            ? 'Update Attendance'
+                                            : 'Save Attendance Record')),
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                                foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                                disabledBackgroundColor: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.12),
+                                disabledForegroundColor: textSecondary,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: (!canEdit || _isSavingAttendance) ? null : _saveAttendance,
                             ),
                           ),
-                        ),
-                      ],
+                          if (isLocked) ...[
+                            const SizedBox(width: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(() => _isEditingAttendance = true),
+                              icon: const Icon(Icons.edit_rounded, size: 17),
+                              label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w800)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: lateAccent,
+                                side: BorderSide(color: lateAccent),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: _isSavingAttendance
-                      ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText))
-                      : const Icon(Icons.check_circle_rounded, size: 18),
-                  label: Text(_isSavingAttendance ? 'Saving...' : 'Save Attendance Record',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
-                    foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: _isSavingAttendance ? null : _saveAttendance,
-                ),
-              ),
-            ),
-          ],
+                  ],
+                );
+              },
+            );
+          },
         );
       },
     );

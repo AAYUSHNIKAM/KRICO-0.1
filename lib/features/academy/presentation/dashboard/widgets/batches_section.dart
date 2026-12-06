@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../../core/constants/sports_registry.dart';
+import '../../../../../core/widgets/user_avatar.dart';
 import '../../../../../design_system/colors/app_colors.dart';
+import '../../widgets/registered_player_enroll_dialog.dart';
 import '../../../../../design_system/typography/text_styles.dart';
 import '../../../../../design_system/spacing/spacing_scale.dart';
 import '../../../../../design_system/radius/radius.dart';
@@ -452,82 +454,13 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
   });
 
   void _showEnrollDialog(BuildContext context, WidgetRef ref) {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final contactCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
-        title: Text('Enroll Athlete in $batchName', style: TextStyle(fontWeight: FontWeight.w700, color: isDark ? Colors.white : Colors.black87)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                decoration: const InputDecoration(labelText: 'Athlete Full Name *', prefixIcon: Icon(Icons.person_rounded)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                decoration: const InputDecoration(labelText: 'Phone Number', prefixIcon: Icon(Icons.phone_rounded)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                decoration: const InputDecoration(labelText: 'Email Address', prefixIcon: Icon(Icons.email_rounded)),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contactCtrl,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-                decoration: const InputDecoration(labelText: 'Parent / Emergency Contact', prefixIcon: Icon(Icons.contact_phone_rounded)),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
-              foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
-            ),
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              try {
-                await ref.read(academyServiceProvider).enrollStudentInBatch(
-                  batchId: batchId,
-                  academyId: academyId,
-                  studentName: nameCtrl.text.trim(),
-                  studentPhone: phoneCtrl.text.trim(),
-                  studentEmail: emailCtrl.text.trim(),
-                  emergencyContact: contactCtrl.text.trim(),
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${nameCtrl.text.trim()} enrolled!'), backgroundColor: AppColors.success),
-                  );
-                }
-              } catch (e) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.danger));
-                }
-              }
-            },
-            child: const Text('Enroll Athlete', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-        ],
+      builder: (_) => RegisteredPlayerEnrollDialog(
+        academyId: academyId,
+        batchId: batchId,
+        batchName: batchName,
+        sport: sport,
       ),
     );
   }
@@ -598,6 +531,10 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
                   itemCount: docs.length,
                   itemBuilder: (context, index) {
                     final data = docs[index].data();
+                    final studentPlayerId = (data['playerId'] as String?)?.isNotEmpty == true
+                        ? data['playerId'] as String
+                        : docs[index].id;
+                    final avatarUrl = data['avatarUrl'] as String? ?? data['photoUrl'] as String?;
                     final name = data['name'] as String? ?? 'Athlete';
                     final phone = data['phone'] as String? ?? '';
                     final email = data['email'] as String? ?? '';
@@ -611,10 +548,11 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-                            foregroundColor: AppColors.primary,
-                            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          UserAvatar(
+                            userId: studentPlayerId,
+                            name: name,
+                            photoUrl: avatarUrl,
+                            size: 40,
                           ),
                           const SizedBox(width: 12),
                           Expanded(

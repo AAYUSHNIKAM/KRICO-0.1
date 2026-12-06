@@ -75,6 +75,9 @@ class AcademyService {
     required String batchId,
     required String academyId,
     required String studentName,
+    String? playerId,
+    String? avatarUrl,
+    String? sport,
     String? studentPhone,
     String? studentEmail,
     String? emergencyContact,
@@ -83,18 +86,27 @@ class AcademyService {
     double? feePaid,
     int? proRatedDays,
   }) async {
-    final batch = _firestore.batch();
-    final studentRef = _firestore
-        .collection('batches')
-        .doc(batchId)
-        .collection('students')
-        .doc();
+    final studentsCol = _firestore.collection('batches').doc(batchId).collection('students');
+    final cleanPlayerId = playerId?.trim() ?? '';
+    final studentRef = cleanPlayerId.isNotEmpty ? studentsCol.doc(cleanPlayerId) : studentsCol.doc();
 
+    if (cleanPlayerId.isNotEmpty) {
+      final existingSnap = await studentRef.get();
+      if (existingSnap.exists && (existingSnap.data()?['status'] as String? ?? 'active') == 'active') {
+        throw Exception('$studentName is already enrolled in this batch.');
+      }
+    }
+
+    final batch = _firestore.batch();
     batch.set(studentRef, {
+      'id': studentRef.id,
       'studentId': studentRef.id,
+      if (cleanPlayerId.isNotEmpty) 'playerId': cleanPlayerId,
       'batchId': batchId,
       'academyId': academyId,
       'name': studentName,
+      if (avatarUrl != null && avatarUrl.isNotEmpty) 'avatarUrl': avatarUrl,
+      if (sport != null && sport.isNotEmpty) 'sport': sport,
       'phone': studentPhone ?? '',
       'email': studentEmail ?? '',
       'emergencyContact': emergencyContact ?? '',
@@ -105,12 +117,16 @@ class AcademyService {
       'isReconciled': paymentMode == 'cash_at_desk',
       'status': 'active',
       'enrolledAt': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
 
-    batch.update(_firestore.collection('batches').doc(batchId), {
+    final batchUpdate = <String, dynamic>{
       'enrolled': FieldValue.increment(1),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    if (cleanPlayerId.isNotEmpty) {
+      batchUpdate['playerIds'] = FieldValue.arrayUnion([cleanPlayerId]);
+    }
+    batch.update(_firestore.collection('batches').doc(batchId), batchUpdate);
 
     await batch.commit();
   }
@@ -129,6 +145,7 @@ class AcademyService {
     batch.delete(studentRef);
     batch.update(_firestore.collection('batches').doc(batchId), {
       'enrolled': FieldValue.increment(-1),
+      'playerIds': FieldValue.arrayRemove([studentId]),
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
@@ -154,12 +171,12 @@ class AcademyService {
         .set({
       'date': dateKey,
       'records': attendance,
-      if (lateRecords != null) 'lateRecords': cleanedLate,
+      'lateRecords': cleanedLate,
       'totalPresent': attendance.values.where((v) => v).length,
       'totalLate': cleanedLate.length,
       'totalStudents': attendance.length,
       'recordedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
   }
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> getBatchAttendance(String batchId, String dateKey) {
@@ -168,6 +185,19 @@ class AcademyService {
         .doc(batchId)
         .collection('attendance')
         .doc(dateKey)
+        .snapshots();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getBatchAttendanceHistory(String batchId) {
+    if (batchId.trim().isEmpty) {
+      return const Stream.empty();
+    }
+    return _firestore
+        .collection('batches')
+        .doc(batchId)
+        .collection('attendance')
+        .orderBy('date', descending: true)
+        .limit(90)
         .snapshots();
   }
 
