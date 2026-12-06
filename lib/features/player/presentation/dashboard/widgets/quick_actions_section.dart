@@ -61,9 +61,9 @@ class QuickActionsSection extends ConsumerWidget {
       _ActionData(
         icon: Icons.emoji_events_rounded,
         iconBg: AppColors.emerald,
-        title: 'Goals',
-        subtitle: 'Set new targets',
-        route: '/squad-goals',
+        title: 'Milestones',
+        subtitle: 'Track goals & XP',
+        route: '/performance',
       ),
     ];
 

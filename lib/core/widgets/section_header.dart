@@ -60,8 +60,8 @@ class SectionHeader extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: AppTextStyles.labelSm.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w500,
+                  color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

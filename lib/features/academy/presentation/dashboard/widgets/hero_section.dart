@@ -235,7 +235,7 @@ class AcademyHeroSection extends ConsumerWidget {
                             ),
                           _Pill(
                             icon: Icons.sports_kabaddi_rounded,
-                            text: ' Disciplines',
+                            text: '${academy.sports?.length ?? 0} Disciplines',
                             color: voltColor,
                           ),
                         ],

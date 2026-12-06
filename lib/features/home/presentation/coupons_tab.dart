@@ -243,26 +243,31 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      colors: [AppColors.primary, AppColors.primaryLight]),
+                  color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                   borderRadius: AppRadius.brXl2,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (_isCreating)
-                      const SizedBox(
+                      SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText),
                       )
                     else
-                      const Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                      Icon(Icons.add_rounded,
+                          size: 16,
+                          color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText),
                     const SizedBox(width: SpacingScale.s8),
                     Text(
                       _isCreating ? 'Creating...' : 'Create Coupon',
-                      style: AppTextStyles.label.copyWith(color: Colors.white),
+                      style: AppTextStyles.label.copyWith(
+                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -341,18 +346,43 @@ class _CouponsTabState extends ConsumerState<CouponsTab> {
               ],
             ),
           ),
-          if (isActive)
-            Switch(
-              value: true,
-              onChanged: (val) {
-                ref.read(authServiceProvider).toggleCouponStatus(docId, val);
-              },
-              activeThumbColor: AppColors.success,
-              activeTrackColor: AppColors.success.withValues(alpha: 0.3),
-              inactiveTrackColor: isDark
-                  ? AppColors.surface
-                  : AppColors.lightSurfaceSecondary,
-            ),
+          Switch(
+            value: isActive,
+            onChanged: (val) {
+              ref.read(authServiceProvider).toggleCouponStatus(docId, val);
+            },
+            activeThumbColor: AppColors.success,
+            activeTrackColor: AppColors.success.withValues(alpha: 0.3),
+            inactiveTrackColor: isDark
+                ? AppColors.surface
+                : AppColors.lightSurfaceSecondary,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.danger),
+            tooltip: 'Delete Coupon',
+            visualDensity: VisualDensity.compact,
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+                  title: Text('Delete Coupon?', style: TextStyle(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                  content: Text('Delete coupon code $code?', style: TextStyle(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+                      child: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                await ref.read(authServiceProvider).deleteCoupon(docId);
+              }
+            },
+          ),
         ],
       ),
     );

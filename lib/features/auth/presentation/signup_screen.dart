@@ -15,7 +15,7 @@ import '../../../models/user_model.dart';
 const _gradientNormal = [Color(0xFFCCFF00), Color(0xFFB8E600)];
 const _gradientHover = [Color(0xFFD4FF33), Color(0xFFCCFF00)];
 const _gradientPrimary = [Color(0xFF38BDF8), Color(0xFF0284C7)];
-const _gradientSecondary = [Color(0xFFCCFF00), Color(0xFF00E5FF)];
+const _gradientSecondary = [Color(0xFF76A200), Color(0xFF0284C7)];
 const _gradientAccent = [Color(0xFFFF9100), Color(0xFFFF3D00)];
 const _gradientPremium = [Color(0xFF8B5CF6), Color(0xFF6D28D9)];
 
@@ -32,10 +32,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final _nameFocusNode = FocusNode();
   final _emailFocusNode = FocusNode();
   final _phoneFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
+  final _confirmPasswordFocusNode = FocusNode();
   final _coachSpecController = TextEditingController();
   final _coachExpController = TextEditingController();
   final _coachRateController = TextEditingController();
@@ -45,12 +47,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   UserRole _selectedRole = UserRole.parent;
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   bool _isLoading = false;
   int _currentStep = 0;
   bool _nameFocused = false;
   bool _emailFocused = false;
   bool _phoneFocused = false;
   bool _passwordFocused = false;
+  bool _confirmPasswordFocused = false;
 
   @override
   void initState() {
@@ -67,6 +71,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _passwordFocusNode.addListener(() {
       if (mounted) setState(() => _passwordFocused = _passwordFocusNode.hasFocus);
     });
+    _confirmPasswordFocusNode.addListener(() {
+      if (mounted) {
+        setState(() => _confirmPasswordFocused = _confirmPasswordFocusNode.hasFocus);
+      }
+    });
   }
 
   @override
@@ -75,6 +84,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _coachSpecController.dispose();
     _coachExpController.dispose();
     _coachRateController.dispose();
@@ -83,6 +93,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _emailFocusNode.dispose();
     _phoneFocusNode.dispose();
     _passwordFocusNode.dispose();
+    _confirmPasswordFocusNode.dispose();
     super.dispose();
   }
 
@@ -224,8 +235,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 child: Text(
                   '${index + 1}',
                   style: AppTextStyles.label.copyWith(
-                    color: isActive ? Colors.white : AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
+                    color: isActive ? const Color(0xFF090A0F) : AppColors.textSecondary,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -365,7 +376,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         SizedBox(height: SpacingScale.s24),
         _GradientButton(
           onPressed: () => setState(() => _currentStep = 1),
-          child: Text('Continue', style: AppTextStyles.buttonLg.copyWith(color: Colors.white)),
+          child: Text('Continue', style: AppTextStyles.buttonLg.copyWith(color: const Color(0xFF090A0F), fontWeight: FontWeight.w800)),
         ).animate().fadeIn(delay: 700.ms).slideY(begin: 0.3, end: 0),
       ],
     );
@@ -592,8 +603,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   child: TextFormField(
                     controller: _coachSpecController,
                     style: AppTextStyles.body.copyWith(color: textPrimary),
+                    validator: (v) {
+                      if (_selectedRole == UserRole.coach &&
+                          (v == null || v.trim().isEmpty)) {
+                        return 'Enter your coaching specialization';
+                      }
+                      return null;
+                    },
                     decoration: InputDecoration(
-                      labelText: 'Specialization (e.g. Fast Bowling, Attacking Midfield)',
+                      labelText: 'Specialization (Required, e.g. Fast Bowling)',
                       labelStyle: AppTextStyles.body.copyWith(color: textSecondary),
                       prefixIcon: Icon(Icons.military_tech_outlined, color: textSecondary),
                       border: InputBorder.none,
@@ -616,8 +634,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           controller: _coachExpController,
                           keyboardType: TextInputType.number,
                           style: AppTextStyles.body.copyWith(color: textPrimary),
+                          validator: (v) {
+                            if (v != null && v.trim().isNotEmpty) {
+                              final n = int.tryParse(v.trim());
+                              if (n == null || n < 0) return 'Invalid yrs';
+                            }
+                            return null;
+                          },
                           decoration: InputDecoration(
-                            labelText: 'Experience (Yrs)',
+                            labelText: 'Experience (Yrs, Optional)',
                             labelStyle: AppTextStyles.body.copyWith(color: textSecondary),
                             prefixIcon: Icon(Icons.history_edu_outlined, color: textSecondary),
                             border: InputBorder.none,
@@ -638,8 +663,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           controller: _coachRateController,
                           keyboardType: TextInputType.number,
                           style: AppTextStyles.body.copyWith(color: textPrimary),
+                          validator: (v) {
+                            if (v != null && v.trim().isNotEmpty) {
+                              final n = double.tryParse(v.trim());
+                              if (n == null || n < 0) return 'Invalid rate';
+                            }
+                            return null;
+                          },
                           decoration: InputDecoration(
-                            labelText: 'Rate (₹ / hr)',
+                            labelText: 'Rate (₹ / hr, Optional)',
                             labelStyle: AppTextStyles.body.copyWith(color: textSecondary),
                             prefixIcon: Icon(Icons.currency_rupee_rounded, color: textSecondary),
                             border: InputBorder.none,
@@ -704,8 +736,26 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             Expanded(
               flex: 2,
               child: _GradientButton(
-                onPressed: () => setState(() => _currentStep = 2),
-                child: Text('Next', style: AppTextStyles.buttonLg.copyWith(color: isDark ? const Color(0xFF090A0F) : Colors.white, fontWeight: FontWeight.w900)),
+                onPressed: () {
+                  if (!(_formKey.currentState?.validate() ?? false)) return;
+                  if (_selectedRole == UserRole.coach && _selectedCoachSports.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please select at least one sport you coach'),
+                        backgroundColor: AppColors.warning,
+                      ),
+                    );
+                    return;
+                  }
+                  setState(() => _currentStep = 2);
+                },
+                child: Text(
+                  'Next',
+                  style: AppTextStyles.buttonLg.copyWith(
+                    color: isDark ? const Color(0xFF090A0F) : Colors.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
             ),
           ],
@@ -765,6 +815,48 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   },
                 ),
               ).animate().fadeIn().slideY(begin: 0.2, end: 0),
+              SizedBox(height: SpacingScale.s16),
+              AnimatedContainer(
+                duration: DurationTokens.fast,
+                decoration: BoxDecoration(
+                  color: fieldBg,
+                  borderRadius: AppRadius.brLg,
+                  border: Border.all(
+                    color: _confirmPasswordFocused
+                        ? (isDark ? AppColors.primary : AppColors.lightPrimary)
+                        : borderColor,
+                    width: _confirmPasswordFocused ? 1.5 : 1,
+                  ),
+                ),
+                child: TextFormField(
+                  controller: _confirmPasswordController,
+                  focusNode: _confirmPasswordFocusNode,
+                  obscureText: _obscureConfirmPassword,
+                  style: AppTextStyles.body.copyWith(color: textPrimary),
+                  decoration: InputDecoration(
+                    labelText: 'Confirm Password',
+                    labelStyle: AppTextStyles.body.copyWith(color: textSecondary),
+                    prefixIcon: Icon(Icons.lock_reset_outlined, color: textSecondary),
+                    suffixIcon: GestureDetector(
+                      onTap: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                      child: Icon(
+                        _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        color: textSecondary,
+                      ),
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: SpacingScale.s16,
+                      vertical: SpacingScale.s12,
+                    ),
+                  ),
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Please confirm your password';
+                    if (v != _passwordController.text) return 'Passwords do not match';
+                    return null;
+                  },
+                ),
+              ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.2, end: 0),
             ],
           ),
         ),
@@ -772,13 +864,19 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         Container(
           padding: EdgeInsets.all(SpacingScale.s16),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.06),
+            color: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.08),
             borderRadius: AppRadius.brXl2,
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+            border: Border.all(
+              color: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.2),
+            ),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, color: AppColors.primary, size: 20),
+              Icon(
+                Icons.info_outline,
+                color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                size: 20,
+              ),
               SizedBox(width: SpacingScale.s12),
               Expanded(
                 child: Text(
@@ -793,8 +891,32 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         _GradientButton(
           onPressed: _isLoading ? null : _onSignUp,
           isLoading: _isLoading,
-          child: Text('CREATE ACCOUNT', style: AppTextStyles.buttonLg.copyWith(color: isDark ? const Color(0xFF090A0F) : Colors.white, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+          child: Text(
+            'CREATE ACCOUNT',
+            style: AppTextStyles.buttonLg.copyWith(
+              color: isDark ? const Color(0xFF090A0F) : Colors.white,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.8,
+            ),
+          ),
         ).animate().fadeIn(delay: 300.ms).slideY(begin: 0.2, end: 0),
+        SizedBox(height: SpacingScale.s16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('Already have an account? ', style: AppTextStyles.bodySm.copyWith(color: textSecondary)),
+            GestureDetector(
+              onTap: () => context.go('/login'),
+              child: Text(
+                'Sign In',
+                style: AppTextStyles.label.copyWith(
+                  color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
         SizedBox(height: SpacingScale.s16),
         MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -889,7 +1011,7 @@ class _GradientButtonState extends State<_GradientButton> {
                     height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Color(0xFF090A0F),
                     ),
                   )
                 : widget.child,

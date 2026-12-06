@@ -169,7 +169,8 @@ class _ContractListScreenState extends ConsumerState<ContractListScreen> {
       pinned: true,
       elevation: 0,
       scrolledUnderElevation: 2,
-      backgroundColor: isDark ? const Color(0xFF0F1219) : AppColors.lightSurface,
+      backgroundColor: isDark ? const Color(0xFF0F1219) : AppColors.heroLightCta,
+      foregroundColor: Colors.white,
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
         titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
@@ -242,7 +243,7 @@ class _ContractListScreenState extends ConsumerState<ContractListScreen> {
       ContractStatus.draft: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
       ContractStatus.pending: AppColors.warning,
       ContractStatus.active: AppColors.success,
-      ContractStatus.completed: AppColors.primary,
+      ContractStatus.completed: isDark ? AppColors.primary : AppColors.lightPrimary,
       ContractStatus.cancelled: AppColors.danger,
       ContractStatus.disputed: AppColors.danger,
     };

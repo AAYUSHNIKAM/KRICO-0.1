@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/player_model.dart';
 
@@ -28,6 +29,8 @@ class ParentService {
       'championshipWins': 0,
       'tournamentPoints': 0,
       'level': 'Beginner',
+      'monthlySpendingLimit': monthlyLimit ?? 5000.0,
+      'requireBookingApproval': requireApproval ?? true,
       'monthlyLimit': monthlyLimit ?? 5000.0,
       'requireApproval': requireApproval ?? true,
       'createdAt': FieldValue.serverTimestamp(),
@@ -78,28 +81,34 @@ class ParentService {
     }
 
     final name = userData['name'] as String? ?? 'Player';
-    await playerRef.set({
+    final linkUpdates = <String, dynamic>{
       'playerId': childUid,
       'parentId': parentId,
       'name': name,
-      'points': 0,
-      'rank': 0,
-      'championshipWins': 0,
-      'tournamentPoints': 0,
-      'level': 'Beginner',
-      'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+    if (!playerSnap.exists) {
+      linkUpdates.addAll({
+        'points': 0,
+        'rank': 0,
+        'championshipWins': 0,
+        'tournamentPoints': 0,
+        'level': 'Beginner',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await playerRef.set(linkUpdates, SetOptions(merge: true));
 
+    final existingData = playerSnap.data() ?? const <String, dynamic>{};
     return PlayerModel(
       playerId: childUid,
       parentId: parentId,
       name: name,
-      points: 0,
-      rank: 0,
-      championshipWins: 0,
-      tournamentPoints: 0,
-      level: 'Beginner',
+      points: (existingData['points'] as num?)?.toInt() ?? 0,
+      rank: (existingData['rank'] as num?)?.toInt() ?? 0,
+      championshipWins: (existingData['championshipWins'] as num?)?.toInt() ?? 0,
+      tournamentPoints: (existingData['tournamentPoints'] as num?)?.toInt() ?? 0,
+      level: existingData['level'] as String? ?? 'Beginner',
     );
   }
 
@@ -123,7 +132,7 @@ class ParentService {
     double monthlySpendingLimit = 5000.0,
     bool requireBookingApproval = true,
   }) async {
-    final pin = (DateTime.now().millisecondsSinceEpoch % 900000 + 100000).toString();
+    final pin = (100000 + Random.secure().nextInt(900000)).toString();
     await _firestore.collection('family_invites').doc(pin).set({
       'pin': pin,
       'parentId': parentId,

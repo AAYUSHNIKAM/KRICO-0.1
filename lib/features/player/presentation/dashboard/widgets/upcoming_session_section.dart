@@ -135,7 +135,7 @@ class UpcomingSessionSection extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Enrolled Academy Squads (' + batches.length.toString() + ')',
+                      'Enrolled Academy Squads (${batches.length})',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -190,7 +190,7 @@ class UpcomingSessionSection extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Coach: ' + (doc.data()['coachName'] ?? 'Assigned Coach') + ' • ' + (doc.data()['schedule'] ?? 'Weekly'),
+                              'Coach: ${doc.data()['coachName'] ?? 'Assigned Coach'} • ${doc.data()['schedule'] ?? 'Weekly'}',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isDark ? Colors.white70 : Colors.black54,

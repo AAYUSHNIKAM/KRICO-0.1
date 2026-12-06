@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../design_system/colors/app_colors.dart';
+import '../../../design_system/layouts/premium_shell.dart';
 import '../../../design_system/typography/text_styles.dart';
 // Removed unused import
 import '../../../models/user_model.dart';
@@ -25,11 +26,21 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0B0E14) : const Color(0xFFF8FAFC);
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final bgColor = isDark ? const Color(0xFF0B0E14) : AppColors.lightBackground;
+    final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final isStandalone = WorkspaceNavigation.maybeOf(context) == null &&
+        (ModalRoute.of(context)?.canPop ?? false);
 
     return Scaffold(
       backgroundColor: bgColor,
+      appBar: isStandalone
+          ? AppBar(
+              title: const Text('My Bookings'),
+              backgroundColor: isDark ? const Color(0xFF0B0E14) : AppColors.lightBackground,
+              foregroundColor: textPrimary,
+              elevation: 0,
+            )
+          : null,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -40,41 +51,50 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFCCFF00),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'ATHLETIC TRAINING PASSES',
-                          style: TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 9.5,
-                            letterSpacing: 0.8,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFFCCFF00) : AppColors.lightVoltBadge,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'ATHLETIC TRAINING PASSES',
+                            style: TextStyle(
+                              color: Colors.black,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 9.5,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'My Bookings',
-                        style: AppTextStyles.heading2.copyWith(
-                          color: textPrimary,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
+                        const SizedBox(height: 6),
+                        Text(
+                          'My Bookings',
+                          style: AppTextStyles.heading2.copyWith(
+                            color: textPrimary,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   ElevatedButton.icon(
-                    onPressed: () => context.push('/coach-discovery'),
+                    onPressed: () {
+                      final nav = WorkspaceNavigation.maybeOf(context);
+                      if (nav != null) {
+                        nav.select(1);
+                      } else {
+                        context.push('/coach-discovery');
+                      }
+                    },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFCCFF00),
-                      foregroundColor: Colors.black,
+                      backgroundColor: isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -98,15 +118,17 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                           label: Text(switch (filter) {
                             BookingFilter.upcoming => 'Upcoming',
                             BookingFilter.requests => 'Pending Review',
-                            BookingFilter.history => 'Completed',
+                            BookingFilter.history => 'History',
                             BookingFilter.all => 'All Passes',
                           }),
                           selected: _filter == filter,
                           onSelected: (_) => setState(() => _filter = filter),
-                          selectedColor: const Color(0xFFCCFF00),
-                          backgroundColor: isDark ? const Color(0xFF131D31) : const Color(0xFFF1F5F9),
+                          selectedColor: isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta,
+                          backgroundColor: isDark ? const Color(0xFF131D31) : AppColors.lightSurfaceSecondary,
                           labelStyle: TextStyle(
-                            color: _filter == filter ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
+                            color: _filter == filter
+                                ? (isDark ? Colors.black : Colors.white)
+                                : (isDark ? Colors.white70 : Colors.black87),
                             fontWeight: _filter == filter ? FontWeight.w800 : FontWeight.w500,
                             fontSize: 12,
                           ),
@@ -198,9 +220,27 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
     final sport = entry.data['sport'] as String? ?? 'Coaching Session';
     final coachId = entry.data['coachId'] as String?;
     final venue = entry.data['venue'] as String? ?? 'Training Sports Complex';
-    final amount = (entry.data['amount'] as num?)?.toDouble() ?? 0;
+    final amount = ((entry.data['amount'] ?? entry.data['price']) as num?)?.toDouble() ?? 0;
     final status = entry.data['status'] as String? ?? 'booked';
-    final isConfirmed = status == 'confirmed';
+    final isConfirmed = status == 'confirmed' || status == 'scheduled' || status == 'checked_in' || status == 'in_progress';
+    final badgeColor = switch (status) {
+      'completed' => const Color(0xFF0EA5E9),
+      'cancelled' || 'cancelled_by_coach' || 'cancelled_by_player' || 'rejected' => const Color(0xFFEF4444),
+      'confirmed' || 'scheduled' => const Color(0xFF10B981),
+      'checked_in' || 'in_progress' => const Color(0xFF8B5CF6),
+      'weather_delayed' || 'substitute_requested' => const Color(0xFFF59E0B),
+      _ => const Color(0xFFFF4D00),
+    };
+    final badgeLabel = switch (status) {
+      'completed' => 'COMPLETED',
+      'cancelled' || 'cancelled_by_coach' || 'cancelled_by_player' => 'CANCELLED',
+      'rejected' => 'DECLINED',
+      'confirmed' || 'scheduled' => 'CONFIRMED PASS',
+      'checked_in' || 'in_progress' => 'IN PROGRESS',
+      'weather_delayed' => 'WEATHER DELAYED',
+      'substitute_requested' => 'SUB REQUESTED',
+      _ => 'WAITING ACCEPTANCE',
+    };
 
     String sportCover;
     final s = sport.toLowerCase();
@@ -280,11 +320,11 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: isConfirmed ? const Color(0xFF10B981) : const Color(0xFFFF4D00),
+                                color: badgeColor,
                                 borderRadius: BorderRadius.circular(100),
                               ),
                               child: Text(
-                                isConfirmed ? 'CONFIRMED PASS' : 'WAITING ACCEPTANCE',
+                                badgeLabel,
                                 style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900),
                               ),
                             ),
@@ -320,7 +360,21 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                         children: [
                           CircleAvatar(
                             radius: 18,
-                            backgroundImage: const AssetImage('assets/avatars/coach_experienced.jpg'),
+                            backgroundColor: isDark
+                                ? AppColors.primary.withValues(alpha: 0.18)
+                                : AppColors.lightSurfaceSecondary,
+                            backgroundImage: (coach.photoUrl != null && coach.photoUrl!.isNotEmpty)
+                                ? NetworkImage(coach.photoUrl!)
+                                : null,
+                            child: (coach.photoUrl == null || coach.photoUrl!.isEmpty)
+                                ? Text(
+                                    coach.name.isNotEmpty ? coach.name[0].toUpperCase() : 'C',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark ? AppColors.primary : AppColors.lightTextPrimary,
+                                    ),
+                                  )
+                                : null,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -333,8 +387,27 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                             ),
                           ),
                           IconButton(
-                            onPressed: () => context.push('/chat'),
-                            icon: const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.primary, size: 20),
+                            onPressed: () async {
+                              final router = GoRouter.of(context);
+                              final uid = widget.user.uid;
+                              if (uid.isEmpty) {
+                                router.push('/chat');
+                                return;
+                              }
+                              try {
+                                final chatId = await ref
+                                    .read(chatServiceProvider)
+                                    .getOrCreateDirectChat(uid, coachId);
+                                router.push('/chat/$chatId', extra: coachId);
+                              } catch (_) {
+                                router.push('/chat');
+                              }
+                            },
+                            icon: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),

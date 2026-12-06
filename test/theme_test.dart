@@ -210,7 +210,7 @@ void main() {
                 darkTheme: AppTheme.dark,
                 themeMode: mode,
                 home: Scaffold(
-                  body: Text('Mode is ' + mode.name),
+                  body: Text('Mode is ${mode.name}'),
                 ),
               );
             },

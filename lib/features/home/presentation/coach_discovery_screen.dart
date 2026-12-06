@@ -12,7 +12,9 @@ import '../../../models/coach_model.dart';
 import '../../../services/providers.dart';
 
 class CoachDiscoveryScreen extends ConsumerStatefulWidget {
-  const CoachDiscoveryScreen({super.key});
+  final String? initialSport;
+
+  const CoachDiscoveryScreen({super.key, this.initialSport});
 
   @override
   ConsumerState<CoachDiscoveryScreen> createState() => _CoachDiscoveryScreenState();
@@ -28,6 +30,15 @@ class _CoachDiscoveryScreenState extends ConsumerState<CoachDiscoveryScreen> {
 
   final List<String> _sortOptions = ['Recommended', 'Highest Rated', 'Most Experienced', 'Price: Low to High', 'Price: High to Low'];
   final List<String> _ratings = ['Any', '4.8+', '4.5+', '4.0+'];
+
+  @override
+  void initState() {
+    super.initState();
+    final sport = widget.initialSport?.trim();
+    if (sport != null && sport.isNotEmpty) {
+      _selectedSport = sport;
+    }
+  }
 
   @override
   void dispose() {
@@ -132,9 +143,15 @@ class _CoachDiscoveryScreenState extends ConsumerState<CoachDiscoveryScreen> {
       // Sport match
       if (_selectedSport != 'All Sports') {
         final target = _selectedSport.toLowerCase();
-        final matchesSportsList = c.sports?.any((s) => s.toLowerCase() == target || target.contains(s.toLowerCase())) ?? false;
-        final spec = (c.specialization ?? '').toLowerCase();
-        final matchesSpec = spec.contains(target) || target.contains(spec);
+        final matchesSportsList = c.sports?.any((s) {
+              final normalized = s.trim().toLowerCase();
+              return normalized.isNotEmpty &&
+                  (normalized == target || target.contains(normalized));
+            }) ??
+            false;
+        final spec = (c.specialization ?? '').trim().toLowerCase();
+        final matchesSpec = spec.isNotEmpty &&
+            (spec.contains(target) || target.contains(spec));
         if (!matchesSportsList && !matchesSpec) {
           return false;
         }
@@ -142,9 +159,9 @@ class _CoachDiscoveryScreenState extends ConsumerState<CoachDiscoveryScreen> {
 
       // Location match
       if (_selectedLocation != 'All Locations') {
-        final city = (c.city ?? '').toLowerCase();
+        final city = (c.city ?? '').trim().toLowerCase();
         final target = _selectedLocation.toLowerCase();
-        if (!city.contains(target) && !target.contains(city)) {
+        if (city.isEmpty || (!city.contains(target) && !target.contains(city))) {
           return false;
         }
       }

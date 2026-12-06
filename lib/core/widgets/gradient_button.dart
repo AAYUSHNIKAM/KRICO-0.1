@@ -25,10 +25,17 @@ class GradientButton extends StatelessWidget {
   final Color loadingColor;
   final double elevation;
 
-  static const _defaultGradient = [AppColors.primaryHover, AppColors.primary];
+  static const _defaultDarkGradient = [AppColors.primaryHover, AppColors.primary];
+  static const _defaultLightGradient = [AppColors.heroLightCta, Color(0xFF2F372B)];
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveGradient = gradient ??
+        (isDark ? _defaultDarkGradient : _defaultLightGradient);
+    final effectiveLoadingColor = gradient == null && isDark
+        ? AppColors.midnightObsidian
+        : loadingColor;
     final isDisabled = onPressed == null || isLoading;
     return Container(
       height: height,
@@ -43,14 +50,13 @@ class GradientButton extends StatelessWidget {
                 ],
               )
             : LinearGradient(
-                colors: gradient ?? _defaultGradient,
+                colors: effectiveGradient,
               ),
         boxShadow: isDisabled
             ? []
             : [
                 BoxShadow(
-                  color: (gradient ?? _defaultGradient).first
-                      .withValues(alpha: 0.3),
+                  color: effectiveGradient.first.withValues(alpha: 0.3),
                   blurRadius: 8,
                   offset: const Offset(0, 4),
                 ),
@@ -68,7 +74,7 @@ class GradientButton extends StatelessWidget {
                     width: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(loadingColor),
+                      valueColor: AlwaysStoppedAnimation<Color>(effectiveLoadingColor),
                     ),
                   )
                 : child,

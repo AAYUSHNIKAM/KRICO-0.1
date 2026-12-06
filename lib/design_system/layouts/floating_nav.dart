@@ -33,7 +33,7 @@ class FloatingNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.surfaceElevated : AppColors.lightSurface;
-    final accentColor = color ?? AppColors.primary;
+    final accentColor = color ?? (isDark ? AppColors.primary : AppColors.lightPrimary);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: SpacingScale.s24),

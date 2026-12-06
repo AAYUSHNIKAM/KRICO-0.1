@@ -228,17 +228,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _nextPage,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                      foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
                       elevation: 0,
                     ),
                     child: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 24,
                             width: 24,
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                              strokeWidth: 2,
+                            ),
                           )
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -288,16 +291,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               itemBuilder: (context, index) {
                 final sport = _sports[index];
                 final isSelected = _selectedSport == sport['name'];
+                final accentPrimary = isDark ? AppColors.primary : AppColors.lightPrimary;
+                final selBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+                final selFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
 
                 return GestureDetector(
                   onTap: () => setState(() => _selectedSport = sport['name'] as String),
                   child: Container(
                     padding: const EdgeInsets.all(SpacingScale.s16),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.08) : surfaceColor,
+                      color: isSelected ? accentPrimary.withValues(alpha: isDark ? 0.15 : 0.08) : surfaceColor,
                       borderRadius: AppRadius.brXl,
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : borderColor,
+                        color: isSelected ? accentPrimary : borderColor,
                         width: isSelected ? 2 : 1,
                       ),
                     ),
@@ -306,12 +312,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Container(
                           padding: const EdgeInsets.all(SpacingScale.s12),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.primary : cardColor,
+                            color: isSelected ? selBg : cardColor,
                             borderRadius: AppRadius.brLg,
                           ),
                           child: Icon(
                             sport['icon'] as IconData,
-                            color: isSelected ? Colors.white : AppColors.primary,
+                            color: isSelected ? selFg : accentPrimary,
                             size: 24,
                           ),
                         ),
@@ -335,7 +341,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         ),
                         if (isSelected)
-                          const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 24),
+                          Icon(Icons.check_circle_rounded, color: accentPrimary, size: 24),
                       ],
                     ),
                   ),
@@ -375,16 +381,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               itemBuilder: (context, index) {
                 final level = _levels[index];
                 final isSelected = _selectedLevel == level['title'];
+                final accentPrimary = isDark ? AppColors.primary : AppColors.lightPrimary;
+                final selBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+                final selFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
 
                 return GestureDetector(
                   onTap: () => setState(() => _selectedLevel = level['title'] as String),
                   child: Container(
                     padding: const EdgeInsets.all(SpacingScale.s16),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary.withValues(alpha: isDark ? 0.15 : 0.08) : surfaceColor,
+                      color: isSelected ? accentPrimary.withValues(alpha: isDark ? 0.15 : 0.08) : surfaceColor,
                       borderRadius: AppRadius.brXl,
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : borderColor,
+                        color: isSelected ? accentPrimary : borderColor,
                         width: isSelected ? 2 : 1,
                       ),
                     ),
@@ -393,12 +402,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Container(
                           padding: const EdgeInsets.all(SpacingScale.s12),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColors.primary : cardColor,
+                            color: isSelected ? selBg : cardColor,
                             borderRadius: AppRadius.brLg,
                           ),
                           child: Icon(
                             level['icon'] as IconData,
-                            color: isSelected ? Colors.white : AppColors.primary,
+                            color: isSelected ? selFg : accentPrimary,
                             size: 24,
                           ),
                         ),

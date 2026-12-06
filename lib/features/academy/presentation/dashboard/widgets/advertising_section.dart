@@ -109,13 +109,15 @@ class _AdCard extends ConsumerWidget {
                 icon: Icons.shopping_bag_rounded,
                 color: AppColors.purple,
                 isDark: isDark,
+                onTap: () => _showCreateCampaignDialog(context, ref),
               )),
               const SizedBox(width: SpacingScale.s8),
               Expanded(child: _AdOption(
                 label: 'Social Boost',
                 icon: Icons.share_rounded,
-                color: AppColors.primary,
+                color: isDark ? AppColors.primary : AppColors.lightPrimary,
                 isDark: isDark,
+                onTap: () => _showCreateCampaignDialog(context, ref),
               )),
               const SizedBox(width: SpacingScale.s8),
               Expanded(child: _AdOption(
@@ -123,6 +125,7 @@ class _AdCard extends ConsumerWidget {
                 icon: Icons.groups_rounded,
                 color: AppColors.emerald,
                 isDark: isDark,
+                onTap: () => _showCreateCampaignDialog(context, ref),
               )),
             ],
           ),
@@ -135,13 +138,25 @@ class _AdCard extends ConsumerWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [AppColors.primary, AppColors.primaryLight]),
+                  color: isDark ? null : AppColors.heroLightCta,
+                  gradient: isDark
+                      ? const LinearGradient(colors: [AppColors.primary, AppColors.primaryLight])
+                      : null,
                   borderRadius: AppRadius.brXl2,
                 ),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.campaign_rounded, size: 16, color: Colors.white),
+                  Icon(
+                    Icons.campaign_rounded,
+                    size: 16,
+                    color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                  ),
                   const SizedBox(width: SpacingScale.s8),
-                  Text('Create Campaign', style: AppTextStyles.buttonLg.copyWith(color: Colors.white)),
+                  Text(
+                    'Create Campaign',
+                    style: AppTextStyles.buttonLg.copyWith(
+                      color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                    ),
+                  ),
                 ]),
               ),
             ),
@@ -238,13 +253,25 @@ class _AdCard extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12, horizontal: SpacingScale.s16),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [AppColors.primary, AppColors.primaryLight]),
+                      color: isDark ? null : AppColors.heroLightCta,
+                      gradient: isDark
+                          ? const LinearGradient(colors: [AppColors.primary, AppColors.primaryLight])
+                          : null,
                       borderRadius: AppRadius.brXl2,
                     ),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                      Icon(
+                        Icons.check_rounded,
+                        size: 16,
+                        color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                      ),
                       const SizedBox(width: SpacingScale.s8),
-                      Text('Create', style: AppTextStyles.buttonLg.copyWith(color: Colors.white)),
+                      Text(
+                        'Create',
+                        style: AppTextStyles.buttonLg.copyWith(
+                          color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                        ),
+                      ),
                     ]),
                   ),
                 ),
@@ -262,28 +289,34 @@ class _AdOption extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool isDark;
+  final VoidCallback? onTap;
 
   const _AdOption({
     required this.label,
     required this.icon,
     required this.color,
     required this.isDark,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: AppRadius.brLg,
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: SpacingScale.s4),
-          Text(label, style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w500, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
-        ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.brLg,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: AppRadius.brLg,
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: SpacingScale.s4),
+            Text(label, style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w500, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+          ],
+        ),
       ),
     );
   }

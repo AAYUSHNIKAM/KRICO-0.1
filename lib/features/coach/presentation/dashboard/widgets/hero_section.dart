@@ -242,12 +242,12 @@ class CoachHeroSection extends ConsumerWidget {
                   color: coach.isVerified ? voltColor : const Color(0xFFFFB300),
                 ),
                 _Pill(
-                  text: ' Plan',
+                  text: '${coach.subscriptionTier} Plan',
                   color: coach.isSubscribed ? cyanColor : textSecondary,
                 ),
                 if (coach.hourlyRate > 0)
                   _Pill(
-                    text: '₹/hr',
+                    text: '₹${coach.hourlyRate.toInt()}/hr',
                     color: const Color(0xFF8B5CF6),
                   ),
               ],
@@ -293,7 +293,7 @@ class CoachHeroSection extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       coach.isSubscribed
-                          ? ' coaching dispatch active & accepting athletes'
+                          ? '${coach.subscriptionTier} coaching dispatch active & accepting athletes'
                           : 'Standard coach tier — upgrade to unlock multi-athlete sessions',
                       style: AppTextStyles.bodySm.copyWith(
                         color: textSecondary,

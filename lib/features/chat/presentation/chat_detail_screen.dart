@@ -35,6 +35,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
   final _scrollCtrl = ScrollController();
   Uint8List? _imageBytes;
   bool _sendingImage = false;
+  int _lastMessageCount = 0;
 
   @override
   void dispose() {
@@ -263,7 +264,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                               'assets/avatars/coach_default.jpg',
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) => Center(
-                                child: Text(displayName[0].toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                child: Text(
+                                  displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
                               ),
                             ),
                     ),
@@ -338,16 +342,18 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: ElevatedButton.icon(
                 onPressed: () {
-                  final coachId = widget.otherUserId;
-                  if (coachId != null && coachId.isNotEmpty) {
+                  final coachId = (widget.otherUserId != null && widget.otherUserId!.isNotEmpty)
+                      ? widget.otherUserId!
+                      : resolvedOtherId;
+                  if (coachId.isNotEmpty) {
                     context.push('${AppRoutes.bookingFlow}?coachId=$coachId');
                   } else {
                     context.push(AppRoutes.coachDiscovery);
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFCCFF00),
-                  foregroundColor: Colors.black,
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
@@ -379,7 +385,10 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     ),
                     messagesAsync.when(
                       data: (messages) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+                        if (messages.length > _lastMessageCount) {
+                          _lastMessageCount = messages.length;
+                          WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+                        }
                         if (messages.isEmpty) {
                           return Center(
                             child: Padding(

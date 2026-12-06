@@ -18,6 +18,20 @@ class AcademyStatsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeCoachesAsync = ref.watch(activeCoachesCountProvider(academy.academyId));
+    final batchesAsync = ref.watch(academyBatchesProvider(academy.academyId));
+    int liveBatchStudents = 0;
+    final batchDocs = batchesAsync.asData?.value.docs;
+    if (batchDocs != null) {
+      for (final doc in batchDocs) {
+        final data = doc.data();
+        final enrolled = ((data['enrolled'] ?? data['currentStudents']) as num?)?.toInt();
+        final playerIds = data['playerIds'] as List<dynamic>?;
+        liveBatchStudents += enrolled ?? (playerIds?.length ?? 0);
+      }
+    }
+    final displayStudents = academy.totalStudents > liveBatchStudents
+        ? academy.totalStudents
+        : liveBatchStudents;
     final isDesktop = context.isDesktop;
     final isTablet = context.isTablet;
     final padH = isDesktop ? SpacingScale.s32 : (isTablet ? SpacingScale.s24 : SpacingScale.s16);
@@ -32,6 +46,7 @@ class AcademyStatsSection extends ConsumerWidget {
             data: (activeCoaches) => _StatsContent(
               academy: academy,
               activeCoaches: activeCoaches,
+              totalStudents: displayStudents,
             ),
             loading: () => const AcademyDashboardKpiShimmer(),
             error: (_, _) => const AcademyDashboardSectionShimmer(height: 160),
@@ -45,10 +60,12 @@ class AcademyStatsSection extends ConsumerWidget {
 class _StatsContent extends StatelessWidget {
   final AcademyModel academy;
   final int activeCoaches;
+  final int totalStudents;
 
   const _StatsContent({
     required this.academy,
     required this.activeCoaches,
+    required this.totalStudents,
   });
 
   @override
@@ -61,7 +78,7 @@ class _StatsContent extends StatelessWidget {
         children: [
           Expanded(child: _StatCard(
             label: 'Total Students',
-            value: academy.totalStudents.toString(),
+            value: '$totalStudents',
             icon: Icons.people_rounded,
             iconColor: AppColors.primary,
             isDark: isDark,
@@ -100,7 +117,7 @@ class _StatsContent extends StatelessWidget {
           children: [
             Expanded(child: _StatCard(
               label: 'Total Students',
-              value: academy.totalStudents.toString(),
+              value: '$totalStudents',
               icon: Icons.people_rounded,
               iconColor: AppColors.primary,
               isDark: isDark,

@@ -197,12 +197,16 @@ GoRouter buildRouter() {
       ),
       GoRoute(
         path: AppRoutes.coachDiscovery,
-        pageBuilder: (context, state) => CustomTransitionPage(
-          key: state.pageKey,
-          child: const CoachDiscoveryScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
+        pageBuilder: (context, state) {
+          final sport = state.uri.queryParameters['sport'] ??
+              (state.extra is String ? state.extra as String : null);
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: CoachDiscoveryScreen(initialSport: sport),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+                FadeTransition(opacity: animation, child: child),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.coachDetail,
@@ -214,8 +218,18 @@ GoRouter buildRouter() {
       GoRoute(
         path: AppRoutes.bookingFlow,
         builder: (context, state) {
-          final coach = state.extra;
-          if (coach is CoachModel) return BookingFlowScreen(coach: coach);
+          // Resolved route extra below
+          final extra = state.extra;
+          if (extra is CoachModel) return BookingFlowScreen(coach: extra);
+          if (extra is Map<String, dynamic> && extra['coach'] is CoachModel) {
+            return BookingFlowScreen(
+              coach: extra['coach'] as CoachModel,
+              initialDate: extra['initialDate'] as DateTime?,
+              initialSlot: extra['initialSlot'] as String?,
+              initialSport: extra['initialSport'] as String?,
+              initialPrice: (extra['initialPrice'] as num?)?.toDouble(),
+            );
+          }
           final coachId = state.uri.queryParameters['coachId'];
           if (coachId != null && coachId.isNotEmpty) {
             return Consumer(

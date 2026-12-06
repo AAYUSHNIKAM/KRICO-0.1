@@ -80,8 +80,8 @@ class _InsightsContent extends StatelessWidget {
         icon: Icons.trending_up_rounded,
         color: AppColors.emerald,
         title: 'Weekly Activity',
-        value: hasRecentActivity ? '${(totalSessions / 4).toInt()}/wk' : '0/wk',
-        subtitle: hasRecentActivity ? 'Above average engagement' : 'Start training this week',
+        value: hasRecentActivity ? '${(totalSessions / 4).ceil().clamp(1, 99)}/wk' : '0/wk',
+        subtitle: hasRecentActivity ? '$totalSessions total sessions logged' : 'Start training this week',
       ),
       _InsightData(
         icon: Icons.lightbulb_rounded,

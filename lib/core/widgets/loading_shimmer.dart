@@ -16,14 +16,20 @@ class LoadingShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = isDark ? AppColors.shimmerBase : AppColors.lightShimmerBase;
+    final highlightColor = isDark
+        ? AppColors.shimmerHighlight
+        : AppColors.lightShimmerHighlight;
+
     return Shimmer.fromColors(
-      baseColor: AppColors.shimmerBase,
-      highlightColor: AppColors.shimmerHighlight,
+      baseColor: baseColor,
+      highlightColor: highlightColor,
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: AppColors.shimmerBase,
+          color: baseColor,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),

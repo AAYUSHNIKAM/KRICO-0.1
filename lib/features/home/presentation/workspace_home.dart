@@ -49,11 +49,15 @@ class WorkspaceHome extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFCCFF00).withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightBorder)
+                          .withValues(alpha: isDark ? 0.3 : 1.0),
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
                         blurRadius: 20,
                         offset: const Offset(0, 6),
                       ),
@@ -63,23 +67,31 @@ class WorkspaceHome extends StatelessWidget {
                     borderRadius: BorderRadius.circular(24),
                     child: Stack(
                       children: [
-                        Positioned.fill(
-                          child: Image.asset(
-                            'assets/backgrounds/stadium_floodlights.jpg',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(color: const Color(0xFF0F172A)),
+                        if (isDark)
+                          Positioned.fill(
+                            child: Image.asset(
+                              'assets/backgrounds/stadium_floodlights.jpg',
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(color: const Color(0xFF0F172A)),
+                            ),
                           ),
-                        ),
-                        Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.85),
-                                Colors.black.withValues(alpha: 0.65),
-                                const Color(0xFF0B0E14).withValues(alpha: 0.95),
-                              ],
+                        Positioned.fill(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: isDark
+                                    ? [
+                                        Colors.black.withValues(alpha: 0.85),
+                                        Colors.black.withValues(alpha: 0.65),
+                                        const Color(0xFF0B0E14).withValues(alpha: 0.95),
+                                      ]
+                                    : const [
+                                        AppColors.lightSurface,
+                                        AppColors.lightSurfaceSecondary,
+                                      ],
+                              ),
                             ),
                           ),
                         ),
@@ -97,7 +109,7 @@ class WorkspaceHome extends StatelessWidget {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFCCFF00),
+                                      color: isDark ? const Color(0xFFCCFF00) : AppColors.lightVoltBadge,
                                       borderRadius: BorderRadius.circular(100),
                                     ),
                                     child: Row(
@@ -107,13 +119,13 @@ class WorkspaceHome extends StatelessWidget {
                                           'assets/animations/live_pulse.gif',
                                           width: 14,
                                           height: 14,
-                                          errorBuilder: (_, _, _) => const Icon(Icons.circle, size: 8, color: Colors.black),
+                                          errorBuilder: (_, _, _) => const Icon(Icons.circle, size: 8, color: AppColors.lightTextPrimary),
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
                                           '${user.role.name.toUpperCase()} WORKSPACE',
                                           style: const TextStyle(
-                                            color: Colors.black,
+                                            color: AppColors.lightTextPrimary,
                                             fontWeight: FontWeight.w900,
                                             fontSize: 10,
                                             letterSpacing: 0.8,
@@ -124,7 +136,11 @@ class WorkspaceHome extends StatelessWidget {
                                   ),
                                   Text(
                                     '${user.city != null && user.city!.isNotEmpty ? user.city! : "National Hub"} • Operational',
-                                    style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white70 : AppColors.lightTextSecondary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -132,7 +148,7 @@ class WorkspaceHome extends StatelessWidget {
                               Text(
                                 title,
                                 style: AppTextStyles.heading1.copyWith(
-                                  color: Colors.white,
+                                  color: isDark ? Colors.white : AppColors.lightTextPrimary,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.8,
                                 ),
@@ -140,7 +156,11 @@ class WorkspaceHome extends StatelessWidget {
                               const SizedBox(height: 8),
                               Text(
                                 subtitle,
-                                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 14, height: 1.5),
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFFCBD5E1) : AppColors.lightTextSecondary,
+                                  fontSize: 14,
+                                  height: 1.5,
+                                ),
                               ),
                               const SizedBox(height: 20),
                               Wrap(
@@ -150,8 +170,8 @@ class WorkspaceHome extends StatelessWidget {
                                   FilledButton.icon(
                                     onPressed: () => WorkspaceNavigation.go(context, 1),
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFFCCFF00),
-                                      foregroundColor: Colors.black,
+                                      backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                                      foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                     ),

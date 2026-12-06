@@ -30,6 +30,14 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
   }
 
   @override
+  void didUpdateWidget(covariant AvailabilityCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!DateUtils.isSameDay(oldWidget.selectedDate, widget.selectedDate)) {
+      _month = DateTime(widget.selectedDate.year, widget.selectedDate.month);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
 import '../../../design_system/colors/app_colors.dart';
 import '../../../design_system/utils/extensions.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
@@ -256,31 +257,43 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
     final name = d['name'] as String? ?? 'Unknown Coach';
     final specialization = d['specialization'] as String?;
     final rating = (d['rating'] as num?)?.toDouble() ?? 0;
-    final isVerified = d['isVerified'] as bool? ?? false;
     final hourlyRate = (d['hourlyRate'] as num?)?.toDouble() ?? 0;
+    final isVerified = d['isVerified'] as bool? ?? false;
+    final coachId = d['coachId'] as String? ?? d['uid'] as String? ?? '';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF121622) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.25)),
-            ),
-            child: const Icon(Icons.person_rounded, color: Color(0xFF00E5FF), size: 24),
+    return InkWell(
+      onTap: coachId.isNotEmpty ? () => context.push('/profile/$coachId') : null,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF121622) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
           ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                      .withValues(alpha: 0.25),
+                ),
+              ),
+              child: Icon(
+                Icons.person_rounded,
+                color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                size: 24,
+              ),
+            ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -302,7 +315,11 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
                     ),
                     if (isVerified) ...[
                       const SizedBox(width: 5),
-                      const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF00E5FF)),
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 14,
+                        color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                      ),
                     ],
                   ],
                 ),
@@ -311,8 +328,8 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       specialization,
-                      style: const TextStyle(
-                        color: Color(0xFFCCFF00),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -357,6 +374,7 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
           ],
         ],
       ),
+      ),
     );
   }
 
@@ -366,15 +384,21 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
     final initials =
         coach.name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase();
 
-    bool alreadyInvited = false;
-    String? inviteStatus;
-    if (invitationsAsync.hasValue) {
+    final isAffiliated = coach.academyId == widget.academyId;
+    bool alreadyInvited = isAffiliated;
+    String? inviteStatus = isAffiliated ? 'accepted' : null;
+    if (!isAffiliated && invitationsAsync.hasValue) {
       final invites = invitationsAsync.value!.docs;
       for (final inv in invites) {
         final invData = inv.data();
         if (invData['coachId'] == coach.coachId) {
-          alreadyInvited = true;
-          inviteStatus = invData['status'] as String?;
+          final status = (invData['status'] as String?)?.toLowerCase();
+          if (status == 'declined') {
+            inviteStatus = 'declined';
+          } else {
+            alreadyInvited = true;
+            inviteStatus = status;
+          }
           break;
         }
       }
@@ -442,8 +466,8 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
                     if (coach.specialization != null)
                       Text(
                         coach.specialization!,
-                        style: const TextStyle(
-                          color: Color(0xFF00E5FF),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -505,14 +529,14 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
                           ),
                         ],
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.send_rounded, size: 12, color: Colors.black),
-                          SizedBox(width: 4),
+                          const Icon(Icons.send_rounded, size: 12, color: Colors.black),
+                          const SizedBox(width: 4),
                           Text(
-                            'Invite',
-                            style: TextStyle(
+                            inviteStatus == 'declined' ? 'Re-invite' : 'Invite',
+                            style: const TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.w900,
                               fontSize: 12,
@@ -531,9 +555,9 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
   Color _inviteStatusColor(String? status, bool isDark) {
     switch (status) {
       case 'pending':
-        return const Color(0xFFFFB300);
+        return AppColors.warning;
       case 'accepted':
-        return const Color(0xFFCCFF00);
+        return isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary;
       case 'declined':
         return AppColors.danger;
       default:
@@ -546,20 +570,33 @@ class _AcademyCoachesTabState extends ConsumerState<AcademyCoachesTab> {
     return '${s[0].toUpperCase()}${s.substring(1)}';
   }
 
-  void _sendInvite(CoachModel coach) {
+  Future<void> _sendInvite(CoachModel coach) async {
     final academy = ref.read(academyProvider(widget.academyId)).asData?.value;
     final academyName = academy?.name ?? 'Academy';
     final service = ref.read(academyServiceProvider);
-    service.sendCoachInvitation(
-      academyId: widget.academyId,
-      academyName: academyName,
-      coachId: coach.coachId,
-      coachEmail: coach.email,
-      coachName: coach.name,
-    );
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Recruitment invitation dispatched to ${coach.name}'), backgroundColor: AppColors.success),
-    );
+    try {
+      await service.sendCoachInvitation(
+        academyId: widget.academyId,
+        academyName: academyName,
+        coachId: coach.coachId,
+        coachEmail: coach.email,
+        coachName: coach.name,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Recruitment invitation dispatched to ${coach.name}'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send invite: $e'), backgroundColor: AppColors.danger),
+        );
+      }
+    }
   }
 }
 

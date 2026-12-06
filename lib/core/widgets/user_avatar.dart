@@ -42,8 +42,14 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = backgroundColor ?? AppColors.primary;
-    final fgColor = textColor ?? Colors.white;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = backgroundColor ??
+        (isDark ? AppColors.primary : AppColors.heroLightCta);
+    final autoFg =
+        ThemeData.estimateBrightnessForColor(bgColor) == Brightness.dark
+            ? Colors.white
+            : AppColors.lightTextPrimary;
+    final fgColor = textColor ?? autoFg;
     final corner = radius ?? size / 2;
 
     Widget child;

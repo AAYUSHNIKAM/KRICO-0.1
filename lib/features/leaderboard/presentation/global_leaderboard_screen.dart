@@ -1,23 +1,42 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/gamification/krico_xp_system.dart';
 import '../../../design_system/colors/app_colors.dart';
 import '../../../design_system/radius/radius.dart';
 import '../../../design_system/typography/text_styles.dart';
 import '../../../providers/auth_provider.dart';
 
-class GlobalLeaderboardScreen extends ConsumerWidget {
+class GlobalLeaderboardScreen extends ConsumerStatefulWidget {
   const GlobalLeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GlobalLeaderboardScreen> createState() => _GlobalLeaderboardScreenState();
+}
+
+class _GlobalLeaderboardScreenState extends ConsumerState<GlobalLeaderboardScreen> {
+  String _selectedSport = 'All';
+  static const List<String> _sportFilters = [
+    'All',
+    'Cricket',
+    'Football',
+    'Badminton',
+    'Tennis',
+    'Basketball',
+    'Swimming',
+    'Athletics',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColors.background : AppColors.lightBackground;
     final cardBg = isDark ? AppColors.card : AppColors.lightCard;
     final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
     final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
+    final accentColor = isDark ? AppColors.primary : AppColors.lightPrimary;
     final currentUserId = ref.watch(authStateProvider).value?.uid;
 
     return Scaffold(
@@ -32,7 +51,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'XP System Info',
-            icon: Icon(Icons.info_outline_rounded, color: isDark ? AppColors.primary : AppColors.lightAccentVolt),
+            icon: Icon(Icons.info_outline_rounded, color: accentColor),
             onPressed: () => _showXpInfoModal(context, isDark),
           ),
         ],
@@ -41,22 +60,49 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
         stream: FirebaseFirestore.instance
             .collection('players')
             .orderBy('points', descending: true)
-            .limit(10)
+            .limit(50)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator(color: isDark ? AppColors.primary : AppColors.lightAccentVolt));
+            return Center(child: CircularProgressIndicator(color: accentColor));
           }
 
-          final docs = snapshot.data?.docs ?? [];
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.danger),
+                    const SizedBox(height: 12),
+                    Text('Could not load leaderboard', style: AppTextStyles.title3.copyWith(color: textPrimary)),
+                    const SizedBox(height: 6),
+                    Text('${snapshot.error}', textAlign: TextAlign.center, style: AppTextStyles.caption.copyWith(color: textSecondary)),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final allDocs = snapshot.data?.docs ?? [];
+          final filteredDocs = _selectedSport == 'All'
+              ? allDocs
+              : allDocs.where((doc) {
+                  final d = doc.data();
+                  final primary = (d['primarySport'] as String? ?? d['sport'] as String? ?? '').toLowerCase();
+                  final sports = (d['sports'] as List<dynamic>? ?? const []).map((s) => s.toString().toLowerCase()).toList();
+                  final target = _selectedSport.toLowerCase();
+                  return primary == target || sports.contains(target);
+                }).toList();
+
           final players = <KricoLeaderboardPlayer>[];
-          for (int i = 0; i < docs.length; i++) {
-            players.add(KricoLeaderboardPlayer.fromMap(i + 1, docs[i].id, docs[i].data()));
+          for (int i = 0; i < filteredDocs.length && i < 20; i++) {
+            players.add(KricoLeaderboardPlayer.fromMap(i + 1, filteredDocs[i].id, filteredDocs[i].data()));
           }
 
-          final displayList = players.isNotEmpty ? players : _getDemoPlayers();
-          final topThree = displayList.take(3).toList();
-          final remaining = displayList.skip(3).toList();
+          final topThree = players.take(3).toList();
+          final remaining = players.skip(3).toList();
 
           return CustomScrollView(
             slivers: [
@@ -77,14 +123,14 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: AppRadius.brXl2,
-                          border: Border.all(color: (isDark ? AppColors.primary : AppColors.lightAccentVolt).withValues(alpha: 0.3)),
+                          border: Border.all(color: accentColor.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: (isDark ? AppColors.primary : AppColors.lightAccentVolt).withValues(alpha: 0.15),
+                                color: accentColor.withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                               ),
                               child: const Text('🏆', style: TextStyle(fontSize: 24)),
@@ -94,13 +140,13 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'CENTRALIZED KRICO PROGRESSION',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: 1.2,
-                                      color: AppColors.primary,
+                                      color: accentColor,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -123,35 +169,93 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
-
-                      if (topThree.isNotEmpty)
-                        _buildTopPodium(context, topThree, isDark, textPrimary, textSecondary),
-
-                      const SizedBox(height: 24),
-                      Text(
-                        'Top 10 Global Athletes',
-                        style: AppTextStyles.title3.copyWith(fontWeight: FontWeight.w700, color: textPrimary),
+                      const SizedBox(height: 14),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: _sportFilters.map((sport) {
+                            final isSel = _selectedSport == sport;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(sport),
+                                selected: isSel,
+                                onSelected: (_) => setState(() => _selectedSport = sport),
+                                selectedColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                                labelStyle: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSel ? FontWeight.w800 : FontWeight.w500,
+                                  color: isSel
+                                      ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                                      : textSecondary,
+                                ),
+                                backgroundColor: cardBg,
+                                side: BorderSide(color: borderColor, width: 0.6),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
+
+                      if (players.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: AppRadius.brXl2,
+                            border: Border.all(color: borderColor, width: 0.6),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(Icons.leaderboard_rounded, size: 40, color: textSecondary),
+                              const SizedBox(height: 10),
+                              Text(
+                                _selectedSport == 'All'
+                                    ? 'No ranked athletes yet'
+                                    : 'No ranked athletes in $_selectedSport yet',
+                                style: AppTextStyles.title3.copyWith(color: textPrimary, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Complete coaching sessions or routines to climb the leaderboard.',
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.caption.copyWith(color: textSecondary),
+                              ),
+                            ],
+                          ),
+                        )
+                      else ...[
+                        if (topThree.isNotEmpty)
+                          _buildTopPodium(context, topThree, isDark, textPrimary, textSecondary),
+
+                        const SizedBox(height: 24),
+                        Text(
+                          _selectedSport == 'All' ? 'Global Rankings' : '$_selectedSport Rankings',
+                          style: AppTextStyles.title3.copyWith(fontWeight: FontWeight.w700, color: textPrimary),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     ],
                   ),
                 ),
               ),
 
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final p = remaining[index];
-                      final isCurrentUser = currentUserId == p.playerId;
-                      return _buildPlayerRow(p, isCurrentUser, isDark, cardBg, borderColor, textPrimary, textSecondary);
-                    },
-                    childCount: remaining.length,
+              if (remaining.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final p = remaining[index];
+                        final isCurrentUser = currentUserId == p.playerId;
+                        return _buildPlayerRow(context, p, isCurrentUser, isDark, cardBg, borderColor, textPrimary, textSecondary);
+                      },
+                      childCount: remaining.length,
+                    ),
                   ),
                 ),
-              ),
 
               const SliverToBoxAdapter(
                 child: SizedBox(height: 40),
@@ -187,6 +291,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
         children: [
           if (rank2 != null)
             _buildPodiumAthlete(
+              context: context,
               player: rank2,
               rank: 2,
               height: 110,
@@ -200,6 +305,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
 
           if (rank1 != null)
             _buildPodiumAthlete(
+              context: context,
               player: rank1,
               rank: 1,
               height: 145,
@@ -212,6 +318,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
 
           if (rank3 != null)
             _buildPodiumAthlete(
+              context: context,
               player: rank3,
               rank: 3,
               height: 95,
@@ -228,6 +335,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
   }
 
   Widget _buildPodiumAthlete({
+    required BuildContext context,
     required KricoLeaderboardPlayer player,
     required int rank,
     required double height,
@@ -237,9 +345,14 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
     required Color textSecondary,
     bool isCrown = false,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
+    final xpColor = isDark ? AppColors.primary : AppColors.lightPrimary;
+    return GestureDetector(
+      onTap: player.playerId.isNotEmpty
+          ? () => context.push('/profile/${player.playerId}')
+          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
         if (isCrown)
           const Text('👑', style: TextStyle(fontSize: 22))
         else
@@ -267,7 +380,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                 borderRadius: AppRadius.brFull,
               ),
               child: Text(
-                '#' + rank.toString(),
+                '#$rank',
                 style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black),
               ),
             ),
@@ -285,11 +398,11 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
           ),
         ),
         Text(
-          player.totalXp.toString() + ' XP',
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+          '${player.totalXp} XP',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: xpColor),
         ),
         Text(
-          'Lvl ' + player.level.toString() + ' • ' + player.league,
+          'Lvl ${player.level} • ${player.league}',
           style: TextStyle(fontSize: 9, color: textSecondary),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -305,7 +418,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
           ),
           child: Center(
             child: Text(
-              '#' + rank.toString(),
+              '#$rank',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
@@ -315,10 +428,12 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
           ),
         ),
       ],
+    ),
     );
   }
 
   Widget _buildPlayerRow(
+    BuildContext context,
     KricoLeaderboardPlayer p,
     bool isCurrentUser,
     bool isDark,
@@ -327,18 +442,21 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
     Color textPrimary,
     Color textSecondary,
   ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: isCurrentUser
-            ? (isDark ? AppColors.primary.withValues(alpha: 0.1) : AppColors.lightVoltBadge.withValues(alpha: 0.25))
-            : cardBg,
-        borderRadius: AppRadius.brXl,
-        border: Border.all(
-          color: isCurrentUser ? (isDark ? AppColors.primary : AppColors.lightAccentVolt) : borderColor,
-          width: isCurrentUser ? 1.5 : 0.8,
-        ),
+    final xpColor = isDark ? AppColors.primary : AppColors.lightPrimary;
+    return GestureDetector(
+      onTap: p.playerId.isNotEmpty ? () => context.push('/profile/${p.playerId}') : null,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isCurrentUser
+              ? (isDark ? AppColors.primary.withValues(alpha: 0.1) : AppColors.lightVoltBadge.withValues(alpha: 0.25))
+              : cardBg,
+          borderRadius: AppRadius.brXl,
+          border: Border.all(
+            color: isCurrentUser ? xpColor : borderColor,
+            width: isCurrentUser ? 1.5 : 0.8,
+          ),
         boxShadow: [
           if (!isDark)
             const BoxShadow(
@@ -354,7 +472,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
             width: 32,
             alignment: Alignment.center,
             child: Text(
-              '#' + p.rank.toString(),
+              '#${p.rank}',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
@@ -365,10 +483,10 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
           const SizedBox(width: 8),
           CircleAvatar(
             radius: 18,
-            backgroundColor: (isDark ? AppColors.primary : AppColors.lightAccentVolt).withValues(alpha: 0.15),
+            backgroundColor: xpColor.withValues(alpha: 0.15),
             child: Text(
               p.name.isNotEmpty ? p.name[0].toUpperCase() : 'A',
-              style: TextStyle(fontWeight: FontWeight.w800, color: isDark ? AppColors.primary : AppColors.lightAccentVolt),
+              style: TextStyle(fontWeight: FontWeight.w800, color: xpColor),
             ),
           ),
           const SizedBox(width: 12),
@@ -404,7 +522,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                   ],
                 ),
                 Text(
-                  p.sport + ' • ' + p.league,
+                  '${p.sport} • ${p.league}',
                   style: TextStyle(fontSize: 11, color: textSecondary),
                 ),
               ],
@@ -414,11 +532,11 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                p.totalXp.toString() + ' XP',
+                '${p.totalXp} XP',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  color: isDark ? AppColors.primary : AppColors.lightAccentVolt,
+                  color: xpColor,
                 ),
               ),
               Container(
@@ -428,7 +546,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                   borderRadius: AppRadius.brSm,
                 ),
                 child: Text(
-                  'LVL ' + p.level.toString(),
+                  'LVL ${p.level}',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -439,6 +557,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }
@@ -476,10 +595,10 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
+                      color: (dark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.stars_rounded, color: AppColors.primary, size: 24),
+                    child: Icon(Icons.stars_rounded, color: dark ? AppColors.primary : AppColors.lightPrimary, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -528,8 +647,8 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(ctx),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: dark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                    foregroundColor: dark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -552,7 +671,7 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: AppColors.primary),
+        Icon(icon, size: 20, color: isDark ? AppColors.primary : AppColors.lightPrimary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -580,110 +699,5 @@ class GlobalLeaderboardScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  List<KricoLeaderboardPlayer> _getDemoPlayers() {
-    return const [
-      KricoLeaderboardPlayer(
-        playerId: 'demo_1',
-        name: 'Aayush Nikam',
-        avatarUrl: null,
-        totalXp: 1850,
-        level: 12,
-        league: 'Diamond League',
-        sport: 'Cricket',
-        rank: 1,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_2',
-        name: 'Rohan Sharma',
-        avatarUrl: null,
-        totalXp: 1620,
-        level: 10,
-        league: 'Platinum League',
-        sport: 'Badminton',
-        rank: 2,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_3',
-        name: 'Priya Iyer',
-        avatarUrl: null,
-        totalXp: 1410,
-        level: 9,
-        league: 'Platinum League',
-        sport: 'Tennis',
-        rank: 3,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_4',
-        name: 'Vikramaditya Rao',
-        avatarUrl: null,
-        totalXp: 1280,
-        level: 8,
-        league: 'Gold League',
-        sport: 'Football',
-        rank: 4,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_5',
-        name: 'Ananya Deshmukh',
-        avatarUrl: null,
-        totalXp: 1100,
-        level: 7,
-        league: 'Gold League',
-        sport: 'Swimming',
-        rank: 5,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_6',
-        name: 'Karan Mehra',
-        avatarUrl: null,
-        totalXp: 950,
-        level: 6,
-        league: 'Silver League',
-        sport: 'Athletics',
-        rank: 6,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_7',
-        name: 'Sneha Patil',
-        avatarUrl: null,
-        totalXp: 810,
-        level: 5,
-        league: 'Silver League',
-        sport: 'Basketball',
-        rank: 7,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_8',
-        name: 'Arjun Verma',
-        avatarUrl: null,
-        totalXp: 690,
-        level: 4,
-        league: 'Bronze League',
-        sport: 'Cricket',
-        rank: 8,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_9',
-        name: 'Meera Nair',
-        avatarUrl: null,
-        totalXp: 540,
-        level: 3,
-        league: 'Bronze League',
-        sport: 'Badminton',
-        rank: 9,
-      ),
-      KricoLeaderboardPlayer(
-        playerId: 'demo_10',
-        name: 'Devansh Kulkarni',
-        avatarUrl: null,
-        totalXp: 420,
-        level: 2,
-        league: 'Rookie League',
-        sport: 'Table Tennis',
-        rank: 10,
-      ),
-    ];
   }
 }

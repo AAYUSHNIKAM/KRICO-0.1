@@ -34,8 +34,10 @@ class _AppTextButtonState extends State<AppTextButton> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDisabled = widget.disabled;
     final defaultColor = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
-    final activeColor = widget.color ?? AppColors.primary;
-    final fgColor = isDisabled ? AppColors.textDisabled : (_hovered ? activeColor : defaultColor);
+    final activeColor = widget.color ?? (isDark ? AppColors.primary : AppColors.lightPrimary);
+    final fgColor = isDisabled
+        ? (isDark ? AppColors.textDisabled : AppColors.lightTextDisabled)
+        : (_hovered ? activeColor : defaultColor);
 
     final textStyle = widget.size == TextButtonSize.sm
         ? AppTextStyles.labelSm

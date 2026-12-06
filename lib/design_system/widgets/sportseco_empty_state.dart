@@ -34,6 +34,7 @@ class SportsEcoEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     SportType badgeSport;
     IconData iconData;
     String title;
@@ -130,7 +131,9 @@ class SportsEcoEmptyState extends StatelessWidget {
             Text(
               customTitle ?? title,
               textAlign: TextAlign.center,
-              style: AppTextStyles.heading2.copyWith(color: AppColors.textPrimary),
+              style: AppTextStyles.heading2.copyWith(
+                color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
+              ),
             ).animate().fadeIn(delay: 150.ms),
 
             const SizedBox(height: SpacingScale.s8),
@@ -138,7 +141,10 @@ class SportsEcoEmptyState extends StatelessWidget {
             Text(
               customSubtitle ?? subtitle,
               textAlign: TextAlign.center,
-              style: AppTextStyles.body.copyWith(color: AppColors.textSecondary, height: 1.5),
+              style: AppTextStyles.body.copyWith(
+                color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary,
+                height: 1.5,
+              ),
             ).animate().fadeIn(delay: 250.ms),
 
             if (onAction != null) ...[
@@ -148,11 +154,11 @@ class SportsEcoEmptyState extends StatelessWidget {
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: Text(actionLabel ?? defaultAction, style: const TextStyle(fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                   padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s28, vertical: SpacingScale.s12),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
-                  elevation: 6,
+                  elevation: 2,
                 ),
               ).animate().fadeIn(delay: 350.ms).slideY(begin: 0.1, end: 0),
             ],

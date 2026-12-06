@@ -220,7 +220,7 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
             label: 'ATHLETE LEVEL',
             value: '${level.level}',
             sub: level.title,
-            accentColor: const Color(0xFF00E5FF),
+            accentColor: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
             icon: Icons.shield_rounded,
             isDark: isDark,
           ),
@@ -231,7 +231,7 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
             label: 'TOTAL XP',
             value: '${player.points}',
             sub: '${(progress * 100).toInt()}% to Next',
-            accentColor: const Color(0xFFCCFF00),
+            accentColor: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
             icon: Icons.bolt_rounded,
             progress: progress,
             isDark: isDark,
@@ -243,7 +243,7 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
             label: 'LEADERBOARD',
             value: '#${player.rank}',
             sub: '${player.championshipWins} Titles',
-            accentColor: const Color(0xFFFFD700),
+            accentColor: isDark ? const Color(0xFFFFD700) : AppColors.warning,
             icon: Icons.emoji_events_rounded,
             isDark: isDark,
           ),
@@ -572,7 +572,27 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
                         ),
                       ),
                       titlesData: FlTitlesData(
-                        leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 38,
+                            interval: _calcInterval(values),
+                            getTitlesWidget: (v, _) => Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Text(
+                                v >= 10 || v == v.roundToDouble()
+                                    ? v.toStringAsFixed(0)
+                                    : v.toStringAsFixed(1),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
+                                ),
+                                textAlign: TextAlign.right,
+                              ),
+                            ),
+                          ),
+                        ),
                         topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                         rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                         bottomTitles: AxisTitles(
@@ -654,9 +674,10 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
   }
 
   double _calcInterval(List<double> values) {
-    final range = (values.reduce((a, b) => a > b ? a : b) - values.reduce((a, b) => a < b ? a : b));
-    if (range == 0) return 10;
-    return (range / 4).ceilToDouble().clamp(1, double.infinity);
+    final range = values.reduce((a, b) => a > b ? a : b) -
+        values.reduce((a, b) => a < b ? a : b);
+    if (range <= 0) return 1.0;
+    return range / 4;
   }
 
   Widget _buildRecentSessions(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs, bool isDark) {
@@ -746,7 +767,9 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      _metricIcons[metric[0].toUpperCase() + metric.substring(1).toLowerCase()] ?? Icons.fitness_center_rounded,
+                      metric.isEmpty
+                          ? Icons.fitness_center_rounded
+                          : (_metricIcons[metric[0].toUpperCase() + metric.substring(1).toLowerCase()] ?? Icons.fitness_center_rounded),
                       size: 20,
                       color: color,
                     ),
@@ -804,52 +827,45 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: InkWell(
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Row(
-                children: [
-                  Icon(Icons.bolt_rounded, color: Color(0xFFCCFF00)),
-                  SizedBox(width: 8),
-                  Text('Telemetry session logger ready'),
-                ],
-              ),
-              backgroundColor: const Color(0xFF0F172A),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-          );
-        },
+        onTap: () => _showLogMetricSheet(context, isDark),
         borderRadius: AppRadius.brXl2,
         child: AnimatedContainer(
           duration: DurationTokens.fast,
           height: 52,
           padding: EdgeInsets.symmetric(horizontal: SpacingScale.s24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFFCCFF00),
-                Color(0xFF99E600),
-              ],
-            ),
+            color: isDark ? null : AppColors.heroLightCta,
+            gradient: isDark
+                ? const LinearGradient(
+                    colors: [
+                      Color(0xFFCCFF00),
+                      Color(0xFF99E600),
+                    ],
+                  )
+                : null,
             borderRadius: AppRadius.brXl2,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFCCFF00).withValues(alpha: _hovered ? 0.45 : 0.25),
+                color: (isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta)
+                    .withValues(alpha: _hovered ? 0.35 : 0.18),
                 blurRadius: _hovered ? 20 : 12,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add_circle_outline_rounded, color: Colors.black, size: 20),
-              SizedBox(width: 8),
+              Icon(
+                Icons.add_circle_outline_rounded,
+                color: isDark ? Colors.black : Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
               Text(
                 'LOG NEW ATHLETIC SESSION',
                 style: TextStyle(
-                  color: Colors.black,
+                  color: isDark ? Colors.black : Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 14,
                   letterSpacing: 0.8,
@@ -879,9 +895,14 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFCCFF00).withValues(alpha: 0.12),
+              color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                  .withValues(alpha: 0.12),
             ),
-            child: const Icon(Icons.insights_rounded, size: 48, color: Color(0xFFCCFF00)),
+            child: Icon(
+              Icons.insights_rounded,
+              size: 48,
+              color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+            ),
           ),
           SizedBox(height: SpacingScale.s16),
           Text(
@@ -903,40 +924,204 @@ class _PerformanceTabState extends ConsumerState<PerformanceTab> {
           ),
           SizedBox(height: SpacingScale.s20),
           MouseRegion(
+            cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _emptyHovered = true),
             onExit: (_) => setState(() => _emptyHovered = false),
-            child: AnimatedContainer(
-              duration: DurationTokens.fast,
-              padding: EdgeInsets.symmetric(horizontal: SpacingScale.s24, vertical: SpacingScale.s12),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFCCFF00), Color(0xFF99E600)],
+            child: InkWell(
+              onTap: () => _showLogMetricSheet(context, isDark),
+              borderRadius: AppRadius.brXl2,
+              child: AnimatedContainer(
+                duration: DurationTokens.fast,
+                padding: EdgeInsets.symmetric(horizontal: SpacingScale.s24, vertical: SpacingScale.s12),
+                decoration: BoxDecoration(
+                  color: isDark ? null : AppColors.heroLightCta,
+                  gradient: isDark
+                      ? const LinearGradient(
+                          colors: [Color(0xFFCCFF00), Color(0xFF99E600)],
+                        )
+                      : null,
+                  borderRadius: AppRadius.brXl2,
+                  boxShadow: [
+                    BoxShadow(
+                      color: (isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta)
+                          .withValues(alpha: _emptyHovered ? 0.35 : 0.18),
+                      blurRadius: _emptyHovered ? 20 : 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                borderRadius: AppRadius.brXl2,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFCCFF00).withValues(alpha: _emptyHovered ? 0.45 : 0.25),
-                    blurRadius: _emptyHovered ? 20 : 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.bolt_rounded, size: 18, color: Colors.black),
-                  SizedBox(width: 8),
-                  Text(
-                    'Log First Session',
-                    style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900),
-                  ),
-                ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bolt_rounded, size: 18, color: isDark ? Colors.black : Colors.white),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Log First Session',
+                      style: TextStyle(
+                        color: isDark ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ],
       ),
     ).animate().fadeIn(duration: 350.ms).slideY(begin: 0.06, end: 0);
+  }
+
+  Future<void> _showLogMetricSheet(BuildContext context, bool isDark) async {
+    String selectedType = _selectedMetric;
+    final valueCtrl = TextEditingController();
+    final unitCtrl = TextEditingController(text: _defaultUnitFor(selectedType));
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          final sheetDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+          final bg = sheetDark ? const Color(0xFF141926) : AppColors.lightSurface;
+          final txt = sheetDark ? Colors.white : AppColors.lightTextPrimary;
+          final sub = sheetDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Log Athletic Metric',
+                        style: AppTextStyles.title2.copyWith(color: txt, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _metricColors.keys.map((m) {
+                        final active = selectedType == m;
+                        return ChoiceChip(
+                          label: Text(m),
+                          selected: active,
+                          onSelected: (_) => setSheetState(() {
+                            selectedType = m;
+                            unitCtrl.text = _defaultUnitFor(m);
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: valueCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            style: TextStyle(color: txt),
+                            decoration: const InputDecoration(
+                              labelText: 'Value',
+                              hintText: 'e.g. 24.5',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: unitCtrl,
+                            style: TextStyle(color: txt),
+                            decoration: const InputDecoration(
+                              labelText: 'Unit',
+                              hintText: 'km/h',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final parsed = double.tryParse(valueCtrl.text.trim());
+                                if (parsed == null || parsed <= 0) {
+                                  ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                    const SnackBar(content: Text('Enter a valid positive value')),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => saving = true);
+                                final messenger = ScaffoldMessenger.of(context);
+                                try {
+                                  await FirebaseFirestore.instance.collection('playerMetrics').add({
+                                    'playerId': widget.playerId,
+                                    'metric': selectedType.toLowerCase(),
+                                    'value': parsed,
+                                    'unit': unitCtrl.text.trim().isEmpty ? 'pts' : unitCtrl.text.trim(),
+                                    'loggedAt': FieldValue.serverTimestamp(),
+                                  });
+                                  if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  if (mounted) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Logged $selectedType: $parsed ${unitCtrl.text.trim()}'),
+                                        backgroundColor: AppColors.success,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  setSheetState(() => saving = false);
+                                  if (sheetCtx.mounted) {
+                                    ScaffoldMessenger.of(sheetCtx).showSnackBar(
+                                      SnackBar(content: Text('Failed to log: $e', style: TextStyle(color: sub))),
+                                    );
+                                  }
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: sheetDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                          foregroundColor: sheetDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(saving ? 'Saving...' : 'Save Telemetry'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    valueCtrl.dispose();
+    unitCtrl.dispose();
+  }
+
+  String _defaultUnitFor(String metric) {
+    switch (metric) {
+      case 'Speed':
+        return 'km/h';
+      case 'Stamina':
+        return 'min';
+      case 'Strength':
+        return 'kg';
+      case 'Agility':
+        return 'sec';
+      default:
+        return 'pts';
+    }
   }
 
   Widget _buildShimmerStats(bool isDark) {

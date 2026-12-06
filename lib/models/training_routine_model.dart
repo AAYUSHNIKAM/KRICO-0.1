@@ -65,7 +65,7 @@ class TrainingRoutineModel {
 
   double get totalPercentage => subRoutines.fold<double>(
         0.0,
-        (sum, item) => sum + item.percentageAllocation,
+        (total, item) => total + item.percentageAllocation,
       );
 
   bool get isValidPercentage => (totalPercentage - 100.0).abs() <= 0.01;

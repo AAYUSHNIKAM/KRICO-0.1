@@ -79,7 +79,11 @@ class TimeSlotPicker extends StatelessWidget {
   }
 
   String _formatSlot(String slot) {
-    final parts = slot.split(':');
+    final trimmed = slot.trim();
+    if (trimmed.toUpperCase().contains('AM') || trimmed.toUpperCase().contains('PM')) {
+      return trimmed;
+    }
+    final parts = trimmed.split(':');
     if (parts.length != 2) return slot;
     final hour = int.tryParse(parts[0]) ?? 0;
     final minute = parts[1];

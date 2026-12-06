@@ -51,8 +51,10 @@ class BatchModel {
       name: data['name'] as String? ?? 'Training Batch',
       sport: data['sport'] as String? ?? 'General',
       ageGroup: data['ageGroup'] as String? ?? 'Open',
-      maxStudents: (data['maxStudents'] as num?)?.toInt() ?? 20,
-      currentStudents: pIds.isNotEmpty ? pIds.length : ((data['currentStudents'] as num?)?.toInt() ?? 0),
+      maxStudents: ((data['maxStudents'] ?? data['capacity']) as num?)?.toInt() ?? 20,
+      currentStudents: pIds.isNotEmpty
+          ? pIds.length
+          : (((data['currentStudents'] ?? data['enrolled']) as num?)?.toInt() ?? 0),
       coachId: data['coachId'] as String?,
       coachName: data['coachName'] as String?,
       playerIds: pIds,

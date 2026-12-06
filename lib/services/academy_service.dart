@@ -139,7 +139,13 @@ class AcademyService {
     required String batchId,
     required String dateKey,
     required Map<String, bool> attendance,
+    Map<String, bool>? lateRecords,
   }) async {
+    final cleanedLate = lateRecords == null
+        ? const <String, bool>{}
+        : Map<String, bool>.fromEntries(
+            lateRecords.entries.where((e) => e.value && (attendance[e.key] ?? false)),
+          );
     await _firestore
         .collection('batches')
         .doc(batchId)
@@ -148,7 +154,9 @@ class AcademyService {
         .set({
       'date': dateKey,
       'records': attendance,
+      if (lateRecords != null) 'lateRecords': cleanedLate,
       'totalPresent': attendance.values.where((v) => v).length,
+      'totalLate': cleanedLate.length,
       'totalStudents': attendance.length,
       'recordedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -212,6 +220,18 @@ class AcademyService {
       'status': 'active',
       'createdAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  Future<void> toggleCampaignStatus(String campaignId, String currentStatus) async {
+    final nextStatus = currentStatus.toLowerCase() == 'active' ? 'paused' : 'active';
+    await _firestore.collection('campaigns').doc(campaignId).update({
+      'status': nextStatus,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> deleteCampaign(String campaignId) async {
+    await _firestore.collection('campaigns').doc(campaignId).delete();
   }
 
   Future<void> inviteCoach(String academyId, String coachEmail) async {
@@ -352,12 +372,12 @@ class AcademyService {
     if (academyId.isNotEmpty) {
       await _firestore.collection('notifications').add({
         'userId': academyId,
-        'title': 'New KRICO Mail: Job Application ??',
+        'title': 'New KRICO Mail: Job Application',
         'body': '$coachName applied for $subject: "$coverPitch"',
         'type': 'job_application',
         'refId': ref.id,
         'createdAt': FieldValue.serverTimestamp(),
-        'read': false,
+        'isRead': false,
       });
     }
   }
@@ -367,37 +387,43 @@ class AcademyService {
     required String studentId,
     required String newStatus,
   }) async {
-    final batch = _firestore.batch();
     final studentRef = _firestore
         .collection('batches')
         .doc(batchId)
         .collection('students')
         .doc(studentId);
+    final batchRef = _firestore.collection('batches').doc(batchId);
 
-    final isExiting = newStatus == 'exited';
-    batch.update(studentRef, {
-      'status': newStatus,
-      if (isExiting) 'exitedAt': FieldValue.serverTimestamp(),
-      if (!isExiting) 'reEnrolledAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    await _firestore.runTransaction((tx) async {
+      final studentSnap = await tx.get(studentRef);
+      if (!studentSnap.exists) return;
+      final currentStatus = studentSnap.data()?['status'] as String? ?? 'active';
+      if (currentStatus == newStatus) return;
+
+      final isExiting = newStatus == 'exited';
+      final delta = isExiting ? -1 : 1;
+
+      final batchSnap = await tx.get(batchRef);
+      final currentEnrolled = (batchSnap.data()?['enrolled'] as num?)?.toInt() ??
+          ((batchSnap.data()?['currentStudents'] as num?)?.toInt() ?? 0);
+      final nextCount = (currentEnrolled + delta).clamp(0, 10000);
+
+      tx.update(studentRef, {
+        'status': newStatus,
+        if (isExiting) 'exitedAt': FieldValue.serverTimestamp(),
+        if (!isExiting) 'reEnrolledAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      tx.update(batchRef, {
+        'enrolled': nextCount,
+        'currentStudents': nextCount,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
-
-    batch.update(_firestore.collection('batches').doc(batchId), {
-      'enrolled': FieldValue.increment(isExiting ? -1 : 1),
-      'currentStudents': FieldValue.increment(isExiting ? -1 : 1),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    await batch.commit();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCoachBatches(String coachId, {String? academyId}) {
-    if (academyId != null && academyId.isNotEmpty) {
-      return _firestore
-          .collection('batches')
-          .where('academyId', isEqualTo: academyId)
-          .snapshots();
-    }
     return _firestore
         .collection('batches')
         .where('coachId', isEqualTo: coachId)

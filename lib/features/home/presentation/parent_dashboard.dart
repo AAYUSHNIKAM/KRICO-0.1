@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../design_system/colors/app_colors.dart';
 import '../../../design_system/typography/text_styles.dart';
 import '../../../design_system/radius/radius.dart';
@@ -11,6 +13,7 @@ import '../../../design_system/spacing/spacing_scale.dart';
 import '../../../design_system/responsive/responsive_helpers.dart';
 import '../../../models/user_model.dart';
 import '../../../models/player_model.dart';
+import '../../../models/gamification_model.dart';
 import '../../../services/providers.dart';
 import '../../../design_system/layouts/premium_shell.dart';
 import 'workspace_destinations.dart';
@@ -216,13 +219,14 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
+                            color: (isDark ? AppColors.primary : AppColors.lightPrimary)
+                                .withValues(alpha: 0.12),
                             borderRadius: AppRadius.brFull,
                           ),
                           child: Text(
                             '$totalXP XP',
                             style: AppTextStyles.labelSm.copyWith(
-                              color: AppColors.primary,
+                              color: isDark ? AppColors.primary : AppColors.lightPrimary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -239,10 +243,11 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
             SliverAppBar(
               expandedHeight: 200,
               pinned: true,
-              backgroundColor: AppColors.primary,
+              backgroundColor: isDark ? AppColors.surface : AppColors.heroLightCta,
+              foregroundColor: Colors.white,
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
-                  color: AppColors.primary,
+                  color: isDark ? AppColors.surface : AppColors.heroLightCta,
                   padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,6 +369,10 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                     );
                     final totalPoints = players.fold<int>(
                       0,
+                      (s, p) => s + p.points,
+                    );
+                    final totalTournamentPoints = players.fold<int>(
+                      0,
                       (s, p) => s + p.tournamentPoints,
                     );
                     return Column(
@@ -384,7 +393,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                               child: _buildStatCard(
                                 isDark,
                                 'Tournament Points',
-                                totalPoints.toString(),
+                                totalTournamentPoints.toString(),
                                 Icons.workspace_premium_rounded,
                                 AppColors.purple,
                               ),
@@ -477,7 +486,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                       child: Text(
                         'See All',
                         style: AppTextStyles.label.copyWith(
-                          color: AppColors.primary,
+                          color: isDark ? AppColors.primary : AppColors.lightPrimary,
                         ),
                       ),
                     ),
@@ -596,36 +605,13 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                                   ),
                                   child: Row(
                                     children: [
-                                      Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primary.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                          borderRadius: AppRadius.brLg,
-                                        ),
-                                        child: player.avatarUrl != null
-                                            ? ClipRRect(
-                                                borderRadius: AppRadius.brLg,
-                                                child: Image.network(
-                                                  player.avatarUrl!,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                              )
-                                            : Center(
-                                                child: Text(
-                                                  player.name.isNotEmpty
-                                                      ? player.name[0]
-                                                            .toUpperCase()
-                                                      : '?',
-                                                  style: AppTextStyles.title2
-                                                      .copyWith(
-                                                        color:
-                                                            AppColors.primary,
-                                                      ),
-                                                ),
-                                              ),
+                                      UserAvatar(
+                                        userId: player.playerId,
+                                        name: player.name,
+                                        photoUrl: player.avatarUrl,
+                                        size: 44,
+                                        radius: AppRadius.lg,
+                                        readOnly: true,
                                       ),
                                       const SizedBox(width: SpacingScale.s12),
                                       Expanded(
@@ -651,10 +637,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                                               borderRadius:
                                                   BorderRadius.circular(4),
                                               child: LinearProgressIndicator(
-                                                value: player.points > 0
-                                                    ? (player.points % 100) /
-                                                          100
-                                                    : 0.0,
+                                                value: LevelModel.getProgress(player.points),
                                                 minHeight: 6,
                                                 backgroundColor:
                                                     (isDark
@@ -663,9 +646,11 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                                                                   .lightBorder)
                                                         .withValues(alpha: 0.3),
                                                 valueColor:
-                                                    const AlwaysStoppedAnimation<
-                                                      Color
-                                                    >(AppColors.primary),
+                                                    AlwaysStoppedAnimation<Color>(
+                                                      isDark
+                                                          ? AppColors.primary
+                                                          : AppColors.lightPrimary,
+                                                    ),
                                               ),
                                             ),
                                             const SizedBox(
@@ -685,12 +670,31 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                                           ],
                                         ),
                                       ),
-                                      Text(
-                                        '${player.championshipWins}',
-                                        style: AppTextStyles.label.copyWith(
-                                          color: AppColors.gold,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(Icons.emoji_events_rounded, size: 14, color: AppColors.gold),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                '${player.championshipWins}',
+                                                style: AppTextStyles.label.copyWith(
+                                                  color: AppColors.gold,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Text(
+                                            'Wins',
+                                            style: AppTextStyles.captionXs.copyWith(
+                                              color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
@@ -781,7 +785,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                         context,
                         'Track Metrics',
                         Icons.biotech_rounded,
-                        AppColors.primary,
+                        isDark ? AppColors.primary : AppColors.lightPrimary,
                         () {
                           WorkspaceNavigation.go(
                             context,
@@ -1126,14 +1130,18 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               const SizedBox(height: SpacingScale.s12),
               // Effort & Intensity Rating (1-5)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   Text(
                     'Perceived Effort & Intensity:',
                     style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w600),
                   ),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       for (int star = 1; star <= 5; star++)
                         GestureDetector(
@@ -1153,20 +1161,19 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               const SizedBox(height: SpacingScale.s8),
               // Energy & Mood
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  Text('Energy Level: ', style: AppTextStyles.caption),
-                  const SizedBox(width: 8),
+                  Text('Energy Level:', style: AppTextStyles.caption),
                   for (final mood in ['High Energy', 'Good', 'Fatigued'])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(mood, style: const TextStyle(fontSize: 11)),
-                        selected: _energyLevel == mood,
-                        onSelected: (sel) {
-                          if (sel) setState(() => _energyLevel = mood);
-                        },
-                      ),
+                    ChoiceChip(
+                      label: Text(mood, style: const TextStyle(fontSize: 11)),
+                      selected: _energyLevel == mood,
+                      onSelected: (sel) {
+                        if (sel) setState(() => _energyLevel = mood);
+                      },
                     ),
                 ],
               ),
@@ -1285,6 +1292,30 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
 
+    final players = playersAsync.asData?.value ?? const <PlayerModel>[];
+    final activeChild = players.isNotEmpty
+        ? players.firstWhere(
+            (p) => p.playerId == _selectedPlayerId,
+            orElse: () => players.first,
+          )
+        : null;
+    final sessionsAsync = activeChild != null
+        ? ref.watch(playerSessionsProvider(activeChild.playerId))
+        : null;
+    final sessionDocs = sessionsAsync?.asData?.value.docs ?? const [];
+    final completedCount = sessionDocs.where((d) => d.data()['status'] == 'completed').length;
+    final totalNonCancelled = sessionDocs.where((d) {
+      final s = (d.data()['status'] as String? ?? '').toLowerCase();
+      return s != 'cancelled' && s != 'cancelled_by_coach' && s != 'cancelled_by_player' && s != 'rejected';
+    }).length;
+    final attendancePct = totalNonCancelled > 0 ? ((completedCount / totalNonCancelled) * 100).round() : 0;
+    final totalSpent = sessionDocs.where((d) {
+      final s = (d.data()['status'] as String? ?? '').toLowerCase();
+      return s != 'cancelled' && s != 'cancelled_by_coach' && s != 'cancelled_by_player' && s != 'rejected';
+    }).fold<double>(0.0, (acc, d) => acc + (((d.data()['amount'] ?? d.data()['price']) as num?)?.toDouble() ?? 0.0));
+    final monthlyLimit = activeChild?.monthlySpendingLimit ?? 5000.0;
+
+    final accentPrimary = isDark ? AppColors.primary : AppColors.lightPrimary;
     return Container(
       decoration: BoxDecoration(
         color: cardColor,
@@ -1301,13 +1332,13 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
+                  color: accentPrimary.withValues(alpha: 0.12),
                   borderRadius: AppRadius.brLg,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.receipt_long_rounded,
                   size: 18,
-                  color: AppColors.primary,
+                  color: accentPrimary,
                 ),
               ),
               const SizedBox(width: SpacingScale.s10),
@@ -1316,14 +1347,16 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Academy Dues & Attendance Tracker',
+                      'Sessions & Spend Tracker',
                       style: AppTextStyles.title3.copyWith(
                         color: textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Pune Pilot Batch Cycle \u2022 Covered by Pass',
+                      activeChild != null
+                          ? '${activeChild.name} • Real-time booking ledger'
+                          : 'Link a child to track sessions & spend',
                       style: AppTextStyles.caption.copyWith(
                         color: textSecondary,
                       ),
@@ -1344,7 +1377,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                     const Icon(Icons.check_circle_rounded, size: 12, color: AppColors.emerald),
                     const SizedBox(width: 4),
                     Text(
-                      'ACTIVE',
+                      activeChild != null ? 'LIVE' : 'EMPTY',
                       style: AppTextStyles.labelSm.copyWith(
                         color: AppColors.emerald,
                         fontWeight: FontWeight.w800,
@@ -1356,6 +1389,35 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
             ],
           ),
+          if (players.length > 1) ...[
+            const SizedBox(height: SpacingScale.s10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: players.map((p) {
+                  final selected = p.playerId == activeChild?.playerId;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: SpacingScale.s6),
+                    child: ChoiceChip(
+                      label: Text(p.name),
+                      selected: selected,
+                      onSelected: (_) => setState(() => _selectedPlayerId = p.playerId),
+                      selectedColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                      labelStyle: AppTextStyles.caption.copyWith(
+                        color: selected
+                            ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                            : textSecondary,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                      backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+                      side: BorderSide(color: borderColor, width: 0.5),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
           const SizedBox(height: SpacingScale.s16),
           Row(
             children: [
@@ -1371,12 +1433,12 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Next Cycle Due',
+                        'Total Booked Spend',
                         style: AppTextStyles.caption.copyWith(color: textSecondary),
                       ),
                       const SizedBox(height: SpacingScale.s4),
                       Text(
-                        '01 Nov 2026',
+                        '₹${totalSpent.toInt()}',
                         style: AppTextStyles.title3.copyWith(
                           color: textPrimary,
                           fontWeight: FontWeight.bold,
@@ -1384,7 +1446,7 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                       ),
                       const SizedBox(height: SpacingScale.s2),
                       Text(
-                        '\u20B92,500/mo (Covered)',
+                        'Limit: ₹${monthlyLimit.toInt()}/mo',
                         style: AppTextStyles.labelSm.copyWith(color: AppColors.emerald),
                       ),
                     ],
@@ -1404,12 +1466,12 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Monthly Attendance',
+                        'Session Completion',
                         style: AppTextStyles.caption.copyWith(color: textSecondary),
                       ),
                       const SizedBox(height: SpacingScale.s4),
                       Text(
-                        '14 / 16 Sessions (88%)',
+                        '$completedCount / $totalNonCancelled ($attendancePct%)',
                         style: AppTextStyles.title3.copyWith(
                           color: textPrimary,
                           fontWeight: FontWeight.bold,
@@ -1418,11 +1480,11 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                       const SizedBox(height: SpacingScale.s6),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),
-                        child: const LinearProgressIndicator(
-                          value: 0.875,
+                        child: LinearProgressIndicator(
+                          value: totalNonCancelled > 0 ? (completedCount / totalNonCancelled).clamp(0.0, 1.0) : 0.0,
                           minHeight: 5,
-                          backgroundColor: Colors.grey,
-                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                          backgroundColor: Colors.grey.withValues(alpha: 0.3),
+                          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
                         ),
                       ),
                     ],
@@ -1443,7 +1505,13 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
               ),
-              onPressed: () => _showAttendanceLedgerSheet(context, isDark),
+              onPressed: () => _showAttendanceLedgerSheet(
+                context,
+                isDark,
+                activeChild: activeChild,
+                sessionDocs: sessionDocs,
+                totalSpent: totalSpent,
+              ),
             ),
           ),
         ],
@@ -1451,12 +1519,30 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
     );
   }
 
-  void _showAttendanceLedgerSheet(BuildContext context, bool isDark) {
+  void _showAttendanceLedgerSheet(
+    BuildContext context,
+    bool isDark, {
+    PlayerModel? activeChild,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> sessionDocs = const [],
+    double totalSpent = 0.0,
+  }) {
     final surfaceColor = isDark ? AppColors.surface : AppColors.lightSurface;
     final cardColor = isDark ? AppColors.card : AppColors.lightCard;
     final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
     final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+
+    final sortedDocs = [...sessionDocs]..sort((a, b) {
+      final aT = (a.data()['dateTime'] as Timestamp?)?.toDate() ?? DateTime(0);
+      final bT = (b.data()['dateTime'] as Timestamp?)?.toDate() ?? DateTime(0);
+      return bT.compareTo(aT);
+    });
+    final totalHeld = sortedDocs
+        .where((d) => d.data()['escrowStatus'] == 'held_in_escrow')
+        .fold<double>(0.0, (acc, d) => acc + (((d.data()['amount'] ?? d.data()['price']) as num?)?.toDouble() ?? 0.0));
+    final totalReleased = sortedDocs
+        .where((d) => d.data()['escrowStatus'] == 'released_to_coach')
+        .fold<double>(0.0, (acc, d) => acc + (((d.data()['amount'] ?? d.data()['price']) as num?)?.toDouble() ?? 0.0));
 
     showModalBottomSheet(
       context: context,
@@ -1465,45 +1551,52 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          SpacingScale.s20,
-          SpacingScale.s20,
-          SpacingScale.s20,
-          SpacingScale.s28 + MediaQuery.of(ctx).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: borderColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+      builder: (ctx) {
+        final accentPrimary = isDark ? AppColors.primary : AppColors.lightPrimary;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              SpacingScale.s20,
+              SpacingScale.s20,
+              SpacingScale.s20,
+              SpacingScale.s28 + MediaQuery.of(ctx).viewInsets.bottom,
             ),
-            const SizedBox(height: SpacingScale.s16),
-            Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(SpacingScale.s10),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    borderRadius: AppRadius.brLg,
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  child: const Icon(Icons.receipt_long_rounded, color: AppColors.primary, size: 24),
                 ),
+                const SizedBox(height: SpacingScale.s16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(SpacingScale.s10),
+                      decoration: BoxDecoration(
+                        color: accentPrimary.withValues(alpha: 0.15),
+                        borderRadius: AppRadius.brLg,
+                      ),
+                      child: Icon(Icons.receipt_long_rounded, color: accentPrimary, size: 24),
+                    ),
                 const SizedBox(width: SpacingScale.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Attendance Ledger & Dues Breakdown', style: AppTextStyles.title2.copyWith(color: textPrimary, fontWeight: FontWeight.bold)),
-                      Text('Grassroots Pilot Escrow Ledger \u2022 Pune', style: AppTextStyles.bodySm.copyWith(color: textSecondary)),
+                      Text('Attendance Ledger & Escrow Summary', style: AppTextStyles.title2.copyWith(color: textPrimary, fontWeight: FontWeight.bold)),
+                      Text(
+                        activeChild != null ? '${activeChild.name} • Live Firestore Ledger' : 'No athlete selected',
+                        style: AppTextStyles.bodySm.copyWith(color: textSecondary),
+                      ),
                     ],
                   ),
                 ),
@@ -1519,31 +1612,57 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
               ),
               child: Column(
                 children: [
-                  _ledgerRow('Monthly Coaching Fee', '\u20B92,500', isDark, isHighlight: false),
+                  _ledgerRow('Total Active Bookings', '₹${totalSpent.toInt()}', isDark, isHighlight: false),
                   const Divider(height: 16),
-                  _ledgerRow('KRICO Pilot Pass Pro Discount', '-\u20B92,500', isDark, isHighlight: true, color: AppColors.emerald),
+                  _ledgerRow('Held in Escrow', '₹${totalHeld.toInt()}', isDark, isHighlight: true, color: AppColors.warning),
                   const Divider(height: 16),
-                  _ledgerRow('Net Balance Payable', '\u20B90.00 (Fully Settled)', isDark, isHighlight: true, color: AppColors.primary),
+                  _ledgerRow('Released to Coaches', '₹${totalReleased.toInt()}', isDark, isHighlight: true, color: AppColors.emerald),
                 ],
               ),
             ),
             const SizedBox(height: SpacingScale.s16),
-            Text('Recent Verified Sessions', style: AppTextStyles.label.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
+            Text('Recent Sessions', style: AppTextStyles.label.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
             const SizedBox(height: SpacingScale.s8),
-            _sessionHistoryTile('Field Practice & Agility Drills', '16 Oct 2026, 5:30 PM', 'Present (QR Verified)', AppColors.emerald, cardColor, borderColor, textPrimary, textSecondary),
-            const SizedBox(height: SpacingScale.s6),
-            _sessionHistoryTile('Strength & Conditioning', '14 Oct 2026, 5:30 PM', 'Present (QR Verified)', AppColors.emerald, cardColor, borderColor, textPrimary, textSecondary),
-            const SizedBox(height: SpacingScale.s6),
-            _sessionHistoryTile('Tactical Match Simulation', '11 Oct 2026, 5:30 PM', 'Excused Absence (Rain)', AppColors.warning, cardColor, borderColor, textPrimary, textSecondary),
-            const SizedBox(height: SpacingScale.s20),
+            if (sortedDocs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text('No coaching sessions recorded yet.', style: AppTextStyles.bodySm.copyWith(color: textSecondary)),
+              )
+            else
+              for (final doc in sortedDocs.take(4)) ...[
+                Builder(builder: (_) {
+                  final d = doc.data();
+                  final dt = (d['dateTime'] as Timestamp?)?.toDate();
+                  final status = d['status'] as String? ?? 'booked';
+                  final statusColor = status == 'completed'
+                      ? AppColors.emerald
+                      : (status.contains('cancel') || status == 'rejected'
+                          ? AppColors.danger
+                          : (isDark ? AppColors.primary : AppColors.lightPrimary));
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: SpacingScale.s6),
+                    child: _sessionHistoryTile(
+                      d['sport'] as String? ?? 'Coaching Session',
+                      dt != null ? DateFormat('dd MMM yyyy, h:mm a').format(dt) : 'Date TBD',
+                      status.replaceAll('_', ' ').toUpperCase(),
+                      statusColor,
+                      cardColor,
+                      borderColor,
+                      textPrimary,
+                      textSecondary,
+                    ),
+                  );
+                }),
+              ],
+            const SizedBox(height: SpacingScale.s16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Acknowledge Ledger'),
+                label: const Text('Close Ledger'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.black,
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
                 ),
@@ -1552,7 +1671,9 @@ class _ParentDashboardState extends ConsumerState<ParentDashboard> {
             ),
           ],
         ),
-      ),
+          ),
+        );
+      },
     );
   }
 

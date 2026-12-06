@@ -1,58 +1,118 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper function to check if user is signed in
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Helper function to check if user owns the record
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    // User profiles
-    match /users/{userId} {
-      allow read: if isAuthenticated();
-      allow write: if isOwner(userId);
-    }
-
-    // Coach profiles
-    match /coaches/{coachId} {
-      allow read: if isAuthenticated();
-      allow write: if isOwner(coachId);
-    }
-
-    // Coach Availability
-    match /availability/{coachId} {
-      allow read: if isAuthenticated();
-      allow write: if isOwner(coachId);
-    }
-
-    // Academies
-    match /academies/{academyId} {
-      allow read: if isAuthenticated();
-      allow write: if isOwner(academyId);
-    }
-
-    // Players
-    match /players/{playerId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && (request.auth.uid == playerId || request.resource.data.parentId == request.auth.uid);
     }
 
     function isAdmin() {
       return isAuthenticated() && (
         request.auth.token.role == 'admin' ||
-        request.auth.token.email.matches('.*@(krico\\.app|krico\\.pune|sportseco\\.com)$')
+        (request.auth.token.email != null &&
+          request.auth.token.email.matches('.*@(krico\\.app|krico\\.pune|sportseco\\.com)$')) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
     }
 
-    // Venues
+    // User profiles (prevent self-escalation of role / ban bypass)
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if (isOwner(userId) && request.resource.data.role != 'admin') || isAdmin();
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive'])
+      );
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Coach profiles
+    match /coaches/{coachId} {
+      allow read: if isAuthenticated();
+      allow create, delete: if isOwner(coachId) || isAdmin();
+      allow update: if isOwner(coachId) || isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'rating', 'totalReviews', 'penaltyBalance', 'academyId', 'updatedAt'
+        ])
+      );
+    }
+
+    // Coach Availability
+    match /availability/{availabilityId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        availabilityId == request.auth.uid ||
+        request.resource.data.coachId == request.auth.uid ||
+        isAdmin()
+      );
+      allow update, delete: if isAuthenticated() && (
+        availabilityId == request.auth.uid ||
+        resource.data.coachId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Academies
+    match /academies/{academyId} {
+      allow read: if isAuthenticated();
+      allow create, delete: if isOwner(academyId) || isAdmin();
+      allow update: if isOwner(academyId) || isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'coachPlacements', 'reputationPoints', 'totalStudents', 'updatedAt'
+        ])
+      );
+    }
+
+    // Players (owner, verified existing parent, linked coach progress updates, or admin)
+    match /players/{playerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        request.auth.uid == playerId ||
+        request.resource.data.parentId == request.auth.uid ||
+        isAdmin()
+      );
+      allow update: if isAdmin() || (
+        isAuthenticated() && (
+          request.auth.uid == playerId ||
+          resource.data.parentId == request.auth.uid ||
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'coachId', 'coachIds', 'points', 'level', 'totalPbs', 'totalDrills',
+            'readinessStatus', 'consistencyStreak', 'lastSessionTime',
+            'highestCertificateTitle', 'highestCertificateTier', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAdmin() || (
+        isAuthenticated() && (
+          request.auth.uid == playerId ||
+          resource.data.parentId == request.auth.uid
+        )
+      );
+    }
+
+    // Family Invite PINs for parent-child linking
+    match /family_invites/{pinId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.parentId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        resource.data.parentId == request.auth.uid ||
+        (resource.data.isUsed == false && request.resource.data.isUsed == true) ||
+        isAdmin()
+      );
+      allow delete: if isAuthenticated() && (resource.data.parentId == request.auth.uid || isAdmin());
+    }
+
+    // Venues & Bookings
     match /venues/{venueId} {
       allow read: if true;
       allow write: if isAdmin();
-      
+
       match /bookings/{bookingId} {
         allow read: if isAuthenticated();
         allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
@@ -60,25 +120,64 @@ service cloud.firestore {
       }
     }
 
-    // Training Sessions
+    match /venueBookings/{bookingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    match /venueSlotLocks/{lockId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated();
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // Training Sessions & Slot Locks (authenticated read enables coach busy-slot lookup)
     match /sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (
+        request.resource.data.bookedBy == request.auth.uid ||
+        request.resource.data.playerId == request.auth.uid ||
+        request.resource.data.coachId == request.auth.uid ||
+        isAdmin()
+      );
+      allow update: if isAuthenticated() && (
+        request.auth.uid == resource.data.coachId ||
+        request.auth.uid == resource.data.playerId ||
+        request.auth.uid == resource.data.bookedBy ||
+        request.auth.uid == resource.data.substituteCoachId ||
+        isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        request.auth.uid == resource.data.coachId ||
+        request.auth.uid == resource.data.bookedBy ||
+        isAdmin()
+      );
+    }
+
+    match /session_slot_locks/{lockId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        resource.data.coachId == request.auth.uid ||
+        resource.data.bookedBy == request.auth.uid ||
+        resource.data.playerId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Coaching Packages
+    match /coaching_packages/{packageId} {
       allow read: if isAuthenticated() && (
         resource == null ||
         request.auth.uid == resource.data.coachId ||
         request.auth.uid == resource.data.playerId ||
-        request.auth.uid == resource.data.bookedBy ||
         isAdmin()
       );
       allow create: if isAuthenticated();
       allow update: if isAuthenticated() && (
         request.auth.uid == resource.data.coachId ||
         request.auth.uid == resource.data.playerId ||
-        request.auth.uid == resource.data.bookedBy ||
-        isAdmin()
-      );
-      allow delete: if isAuthenticated() && (
-        request.auth.uid == resource.data.coachId ||
-        request.auth.uid == resource.data.bookedBy ||
         isAdmin()
       );
     }
@@ -108,7 +207,7 @@ service cloud.firestore {
       }
     }
 
-    // Contracts
+    // Contracts & Disputes
     match /contracts/{contractId} {
       allow read, write: if isAuthenticated() && (
         resource == null ||
@@ -118,13 +217,42 @@ service cloud.firestore {
       );
     }
 
-    // Batches
-    match /batches/{batchId} {
+    match /disputes/{disputeId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && (resource == null || request.auth.uid == resource.data.academyId || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.filedBy == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
-    // Academy Placements & Jobs
+    // Batches & Subcollections (Students & Attendance)
+    match /batches/{batchId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.academyId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (
+        resource.data.academyId == request.auth.uid ||
+        resource.data.coachId == request.auth.uid ||
+        isAdmin()
+      );
+
+      match /students/{studentId} {
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated() && (
+          get(/databases/$(database)/documents/batches/$(batchId)).data.academyId == request.auth.uid ||
+          get(/databases/$(database)/documents/batches/$(batchId)).data.coachId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+
+      match /attendance/{dateKey} {
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated() && (
+          get(/databases/$(database)/documents/batches/$(batchId)).data.academyId == request.auth.uid ||
+          get(/databases/$(database)/documents/batches/$(batchId)).data.coachId == request.auth.uid ||
+          isAdmin()
+        );
+      }
+    }
+
+    // Academy Placements, Jobs, Applications & Invitations
     match /academyPlacements/{placementId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && (resource == null || request.auth.uid == resource.data.academyId || isAdmin());
@@ -138,8 +266,43 @@ service cloud.firestore {
         isAdmin()
       );
     }
+    match /coachInvitations/{inviteId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.academyId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (
+        request.auth.uid == resource.data.academyId ||
+        request.auth.uid == resource.data.coachId ||
+        isAdmin()
+      );
+    }
+    match /coachJobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.academyId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.academyId == request.auth.uid || isAdmin());
+    }
+    match /jobApplications/{applicationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.coachId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (
+        request.auth.uid == resource.data.coachId ||
+        request.auth.uid == resource.data.academyId ||
+        isAdmin()
+      );
+    }
+    match /campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.academyId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.academyId == request.auth.uid || isAdmin());
+    }
 
-    // Performance & Metrics
+    // Coach Milestones
+    match /coachMilestones/{milestoneId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.coachId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.coachId == request.auth.uid || isAdmin());
+    }
+
+    // Performance, Metrics & Certificates
     match /playerMetrics/{metricId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && (
@@ -149,13 +312,23 @@ service cloud.firestore {
         isAdmin()
       );
     }
-    match /studentProgress/{progressId} {
+    match /player_metrics/{metricId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && (
         resource == null ||
+        request.auth.uid == resource.data.playerId ||
         request.auth.uid == resource.data.coachId ||
         isAdmin()
       );
+    }
+    match /player_certificates/{certId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+    match /studentProgress/{progressId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.resource.data.coachId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.coachId == request.auth.uid || isAdmin());
     }
 
     // Video Analysis
@@ -202,15 +375,19 @@ service cloud.firestore {
 
     // Notifications
     match /notifications/{notificationId} {
-      allow read: if isAuthenticated() && (resource == null || request.auth.uid == resource.data.userId);
+      allow read: if isAuthenticated() && (resource == null || request.auth.uid == resource.data.userId || isAdmin());
       allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
-    // Coupons
+    // Coupons & Admin Tasks
     match /coupons/{couponId} {
       allow read: if isAuthenticated();
       allow write: if isAdmin();
+    }
+
+    match /adminTasks/{taskId} {
+      allow read, write: if isAdmin();
     }
 
     // Pilot In-App Feedback & User Reports

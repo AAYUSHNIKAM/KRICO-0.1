@@ -8,19 +8,46 @@ class ContractService {
   final FirebaseFirestore _firestore;
 
   Stream<List<ContractModel>> getUserContracts(String userId) {
-    return _firestore
-        .collection('contracts')
-        .where('partyAId', isEqualTo: userId)
-        .snapshots()
-        .map((snap) {
-          final contracts = snap.docs.map((doc) => ContractModel.fromDoc(doc)).toList();
-          contracts.sort((a, b) {
+    return Stream<List<ContractModel>>.multi((controller) {
+      final contracts = <String, ContractModel>{};
+
+      void emit() {
+        final list = contracts.values.toList()
+          ..sort((a, b) {
             final aTime = a.createdAt ?? DateTime(0);
             final bTime = b.createdAt ?? DateTime(0);
             return bTime.compareTo(aTime);
           });
-          return contracts;
-        });
+        controller.add(list);
+      }
+
+      final subA = _firestore
+          .collection('contracts')
+          .where('partyAId', isEqualTo: userId)
+          .snapshots()
+          .listen((snap) {
+        for (final doc in snap.docs) {
+          contracts[doc.id] = ContractModel.fromDoc(doc);
+        }
+        emit();
+      }, onError: controller.addError);
+
+      final subB = _firestore
+          .collection('contracts')
+          .where('partyBId', isEqualTo: userId)
+          .snapshots()
+          .listen((snap) {
+        for (final doc in snap.docs) {
+          contracts[doc.id] = ContractModel.fromDoc(doc);
+        }
+        emit();
+      }, onError: controller.addError);
+
+      controller.onCancel = () {
+        subA.cancel();
+        subB.cancel();
+      };
+    });
   }
 
   Stream<ContractModel> getContract(String contractId) {
@@ -98,13 +125,13 @@ class ContractService {
     required String partyBRole,
     required ContractType type,
     required double amount,
+    double discountAmount = 0.0,
     String? terms,
   }) {
     final contractId = const Uuid().v4();
     final platformFee = amount * 0.10;
-    final opportunityFee = amount * 0.10;
-    final contractSavings = amount * 0.10;
-    final totalAmount = amount + platformFee + opportunityFee - contractSavings;
+    const opportunityFee = 0.0;
+    final totalAmount = (amount + platformFee - discountAmount).clamp(0.0, double.infinity);
 
     return ContractModel(
       contractId: contractId,
@@ -116,7 +143,7 @@ class ContractService {
       amount: amount,
       platformFee: platformFee,
       opportunityFee: opportunityFee,
-      contractSavings: contractSavings,
+      contractSavings: discountAmount,
       totalAmount: totalAmount,
       status: ContractStatus.draft,
       terms: terms,

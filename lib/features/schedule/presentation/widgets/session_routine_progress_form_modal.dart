@@ -224,7 +224,7 @@ class _SessionRoutineProgressFormModalState
       if (mounted) {
         setState(() => _submitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save progress: ' + e.toString()), backgroundColor: AppColors.danger),
+          SnackBar(content: Text('Failed to save progress: $e'), backgroundColor: AppColors.danger),
         );
       }
     }
@@ -265,46 +265,99 @@ class _SessionRoutineProgressFormModalState
         'completedAt': FieldValue.serverTimestamp(),
       };
 
-      // 1. Update Session to completed and release escrow
-      await sessionRef.set({
+      // 1. Calculate escrow payout & settle any pending coach cancellation penalty
+      final sessionAmount = ((sessionData['amount'] ?? sessionData['price']) as num?)?.toDouble() ?? 0.0;
+      final coachGrossPayout = sessionAmount * 0.90;
+      double penaltyDeducted = 0.0;
+      String coachName = sessionData['coachName'] as String? ?? 'Coach';
+      if (widget.coachId.isNotEmpty) {
+        try {
+          final coachDoc = await FirebaseFirestore.instance.collection('coaches').doc(widget.coachId).get();
+          if (coachDoc.exists) {
+            final cData = coachDoc.data()!;
+            if ((cData['name'] as String?)?.isNotEmpty == true) {
+              coachName = cData['name'] as String;
+            }
+            final activePenalty = (cData['penaltyBalance'] as num?)?.toDouble() ?? 0.0;
+            if (activePenalty > 0 && coachGrossPayout > 0) {
+              penaltyDeducted = activePenalty.clamp(0.0, coachGrossPayout);
+            }
+          }
+        } catch (_) {}
+      }
+      final netCoachPayout = coachGrossPayout - penaltyDeducted;
+
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(sessionRef, {
         'status': 'completed',
         'checkedOutAt': FieldValue.serverTimestamp(),
         'attendanceVerified': true,
         'escrowStatus': 'released_to_coach',
+        'grossCoachPayout': coachGrossPayout,
+        'penaltyDeducted': penaltyDeducted,
+        'netCoachPayout': netCoachPayout,
         'savedProgress': completedProgress,
         'xpAwarded': true,
         'xpAwardedAmount': finalAwardXp,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
+      if (penaltyDeducted > 0 && widget.coachId.isNotEmpty) {
+        batch.update(FirebaseFirestore.instance.collection('coaches').doc(widget.coachId), {
+          'penaltyBalance': FieldValue.increment(-penaltyDeducted),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      final packageId = sessionData['packageId'] as String?;
+      if (packageId != null && packageId.isNotEmpty) {
+        batch.update(FirebaseFirestore.instance.collection('coaching_packages').doc(packageId), {
+          'completedSessions': FieldValue.increment(1),
+          'lastSessionCompletedAt': FieldValue.serverTimestamp(),
+          'escrowState': 'partially_released',
+        });
+      }
+
       // 2. Award XP to player exactly once
       if (!alreadyAwarded && finalAwardXp > 0) {
         final playerRef = FirebaseFirestore.instance.collection('players').doc(widget.playerId);
-        await playerRef.set({
+        batch.set(playerRef, {
           'points': FieldValue.increment(finalAwardXp),
           'lastSessionCompletedAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
-        // Log to studentProgress collection
-        await FirebaseFirestore.instance.collection('studentProgress').add({
+        // Log to studentProgress collection with full schema fields
+        final progressRef = FirebaseFirestore.instance.collection('studentProgress').doc();
+        batch.set(progressRef, {
+          'progressId': progressRef.id,
           'sessionId': widget.sessionId,
           'coachId': widget.coachId,
+          'coachName': coachName,
           'playerId': widget.playerId,
           'playerName': widget.playerName,
+          'category': sessionData['sport'] as String? ?? 'Training',
+          'title': 'Session Routine Completion',
+          'score': (_maxSessionXp > 0 ? ((finalAwardXp / _maxSessionXp) * 100).round().clamp(0, 100) : 100),
+          'workEthicRating': 5,
+          'technicalRating': 5,
           'completedSubRoutineIds': _completedSubRoutineIds.toList(),
           'totalXpAwarded': finalAwardXp,
           'maxSessionXp': _maxSessionXp,
           'playerLevel': widget.playerLevel,
           'coachNotes': _notesController.text.trim(),
+          'notes': _notesController.text.trim(),
+          'loggedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         });
       }
 
+      await batch.commit();
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('🎉 Session completed! Awarded  XP to . Escrow released.'),
+            content: Text('🎉 Session completed! Awarded $finalAwardXp XP to ${widget.playerName}. Escrow released.'),
             backgroundColor: AppColors.emerald,
           ),
         );
@@ -314,7 +367,7 @@ class _SessionRoutineProgressFormModalState
       if (mounted) {
         setState(() => _submitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error completing session: ' + e.toString()), backgroundColor: AppColors.danger),
+          SnackBar(content: Text('Error completing session: $e'), backgroundColor: AppColors.danger),
         );
       }
     }
@@ -387,7 +440,7 @@ class _SessionRoutineProgressFormModalState
                             ),
                           ),
                           Text(
-                            'Athlete:  • Level ',
+                            'Athlete: ${widget.playerName} • Level ${widget.playerLevel}',
                             style: AppTextStyles.caption.copyWith(color: textSecondary),
                           ),
                         ],
@@ -412,7 +465,7 @@ class _SessionRoutineProgressFormModalState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Total XP to Award:  /  XP max',
+                        'Total XP to Award: $_calculatedEarnedXp / $_maxSessionXp XP max',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -427,7 +480,7 @@ class _SessionRoutineProgressFormModalState
                         borderRadius: AppRadius.brSm,
                       ),
                       child: Text(
-                        'LVL ',
+                        'LVL ${widget.playerLevel}',
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
@@ -507,16 +560,19 @@ class _SessionRoutineProgressFormModalState
                         child: ElevatedButton.icon(
                           onPressed: _submitting ? null : _confirmAndCompleteSession,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
+                            backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                            foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
                           ),
                           icon: _submitting
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                                  ),
                                 )
                               : const Icon(Icons.verified_rounded),
                           label: Text(
@@ -602,7 +658,7 @@ class _SessionRoutineProgressFormModalState
                             borderRadius: AppRadius.brSm,
                           ),
                           child: Text(
-                            '+ XP (%)',
+                            '+$xpShare XP (${item.percentageAllocation.toInt()}%)',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -627,7 +683,7 @@ class _SessionRoutineProgressFormModalState
             controller: _metricControllers[item.id],
             style: TextStyle(fontSize: 12, color: textPrimary),
             decoration: InputDecoration(
-              labelText: 'Performance Grade / Field ()',
+              labelText: 'Performance Grade / Field (${item.progressTrackingField})',
               labelStyle: TextStyle(fontSize: 11, color: textSecondary),
               hintText: 'e.g. Completed, 40 reps, 9.4s, 5/5 form',
               filled: true,
@@ -638,7 +694,7 @@ class _SessionRoutineProgressFormModalState
             validator: (v) {
               if (isChecked && widget.isFinalCompletion) {
                 if (v == null || v.trim().isEmpty) {
-                  return 'Please grade ';
+                  return 'Please grade ${item.name}';
                 }
               }
               return null;

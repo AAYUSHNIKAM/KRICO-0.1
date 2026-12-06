@@ -23,15 +23,15 @@ class AppNotification {
   final DateTime? createdAt;
 
   factory AppNotification.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return AppNotification(
       id: doc.id,
       userId: data['userId'] as String? ?? '',
       title: data['title'] as String? ?? '',
-      body: data['body'] as String? ?? '',
+      body: (data['body'] ?? data['message']) as String? ?? '',
       type: data['type'] as String? ?? 'system',
       refId: data['refId'] as String?,
-      isRead: data['isRead'] as bool? ?? false,
+      isRead: (data['isRead'] ?? data['read']) as bool? ?? false,
       createdAt: parseTimestamp(data['createdAt']),
     );
   }

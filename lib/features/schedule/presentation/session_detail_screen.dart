@@ -10,6 +10,8 @@ import '../../../design_system/radius/radius.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
 import '../../../design_system/widgets/buttons/primary_button.dart';
 import '../../../design_system/widgets/buttons/outline_button.dart';
+import '../../../models/gamification_model.dart';
+import '../../../providers/booking_providers.dart';
 import '../../../services/providers.dart';
 import '../../../providers/auth_provider.dart';
 import '../data/session_qr_service.dart';
@@ -84,7 +86,8 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
 
     final uid = ref.read(authStateProvider).asData?.value?.uid;
     final playerId = _sessionData!['playerId'] as String? ?? '';
-    final hasReviewed = _sessionData!['hasReviewed'] as bool? ?? false;
+    final hasReviewed = (_sessionData!['hasReviewed'] as bool? ?? false) ||
+        (_sessionData!['playerReviewed'] as bool? ?? false);
 
     if (uid != null && uid == playerId && !hasReviewed && !_hasAutoPromptedReview) {
       _hasAutoPromptedReview = true;
@@ -135,10 +138,17 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     try {
       final pSnap = await FirebaseFirestore.instance.collection('players').doc(playerId).get();
       if (pSnap.exists) {
-        playerLevel = (pSnap.data()?['level'] as num?)?.toInt() ?? 1;
+        final rawLevel = pSnap.data()?['level'];
+        if (rawLevel is num) {
+          playerLevel = rawLevel.toInt();
+        } else {
+          final pts = (pSnap.data()?['points'] as num?)?.toInt() ?? 0;
+          playerLevel = LevelModel.getLevel(pts).level;
+        }
       }
     } catch (_) {}
 
+    if (!mounted) return;
     final savedProgress = _sessionData!['savedProgress'] as Map<String, dynamic>?;
 
     final completed = await SessionRoutineProgressFormModal.show(
@@ -298,7 +308,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                         child: ElevatedButton(
                           onPressed: () {
                             final input = otpController.text.trim();
-                            if (input == expectedOtp || input == SessionQrService.getQuickPin(widget.sessionId)) {
+                            if (input == expectedOtp) {
                               Navigator.of(dialogCtx).pop(true);
                             } else {
                               setDialogState(() {
@@ -420,17 +430,34 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              final uid = ref.read(authStateProvider).asData?.value?.uid ?? '';
+              final data = _sessionData ?? const <String, dynamic>{};
+              final coachId = data['coachId'] as String? ?? '';
+              final playerId = data['playerId'] as String? ?? '';
+              final isCoach = uid.isNotEmpty && uid == coachId;
               try {
-                await ref.read(coachServiceProvider).respondToBooking(widget.sessionId, 'cancelled');
+                if (isCoach) {
+                  await ref.read(bookingServiceProvider).cancelBookingByCoach(
+                    sessionId: widget.sessionId,
+                    coachId: coachId,
+                    reason: 'Cancelled by coach from session details',
+                  );
+                } else {
+                  await ref.read(bookingServiceProvider).cancelBookingByPlayer(
+                    sessionId: widget.sessionId,
+                    playerId: uid.isNotEmpty ? uid : playerId,
+                    reason: 'Cancelled by athlete/parent from session details',
+                  );
+                }
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Session cancelled'), backgroundColor: AppColors.danger),
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(content: Text('Session cancelled & escrow updated'), backgroundColor: AppColors.danger),
                   );
                   _loadSession();
                 }
               } catch (e) {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     SnackBar(content: Text('Failed to cancel: $e'), backgroundColor: AppColors.danger),
                   );
                 }
@@ -485,6 +512,12 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 'Session not found',
                 style: AppTextStyles.title2.copyWith(color: textPrimary),
               ),
+              const SizedBox(height: SpacingScale.s12),
+              OutlinedButton.icon(
+                onPressed: _loadSession,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
             ],
           ),
         ),
@@ -502,10 +535,10 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     final isCoach = uid != null && uid == coachId;
     final isPlayer = uid != null && (uid == playerId || uid == data['bookedBy']);
     final isParticipant = isCoach || isPlayer;
-    final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+    final amount = ((data['amount'] ?? data['price']) as num?)?.toDouble() ?? 0;
     final notes = data['notes'] as String? ?? '';
     final totalAwardedXp = (data['totalSessionXpAwarded'] as num?)?.toInt() ?? 0;
-    final hasReviewed = data['hasReviewed'] as bool? ?? false;
+    final hasReviewed = (data['hasReviewed'] as bool? ?? false) || (data['playerReviewed'] as bool? ?? false);
 
     Color statusColor;
     String statusLabel;
@@ -514,11 +547,19 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
         statusColor = AppColors.emerald;
         statusLabel = 'Completed';
       case 'cancelled':
+      case 'cancelled_by_coach':
+      case 'cancelled_by_player':
         statusColor = AppColors.danger;
         statusLabel = 'Cancelled';
       case 'rejected':
         statusColor = AppColors.danger;
         statusLabel = 'Declined';
+      case 'weather_delayed':
+        statusColor = AppColors.warning;
+        statusLabel = 'Weather Delayed';
+      case 'substitute_requested':
+        statusColor = AppColors.warning;
+        statusLabel = 'Substitute Coach Proposed';
       case 'confirmed':
         statusColor = AppColors.primary;
         statusLabel = 'Confirmed';
@@ -588,16 +629,14 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: (status == 'checked_in' || status == 'in_progress')
-                                        ? Colors.black.withValues(alpha: 0.3)
+                                        ? Colors.black.withValues(alpha: 0.72)
                                         : Colors.white.withValues(alpha: 0.2),
                                     borderRadius: AppRadius.brFull,
                                   ),
                                   child: Text(
                                     statusLabel,
                                     style: AppTextStyles.labelSm.copyWith(
-                                      color: (status == 'checked_in' || status == 'in_progress')
-                                          ? Colors.black
-                                          : Colors.white,
+                                      color: Colors.white,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -698,7 +737,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                             if (amount > 0) ...[
                               const SizedBox(height: SpacingScale.s12),
                               Text(
-                                '?${amount.toInt()}',
+                                '₹${amount.toInt()}',
                                 style: AppTextStyles.heading2.copyWith(
                                   color: (status == 'checked_in' || status == 'in_progress')
                                       ? Colors.black
@@ -838,6 +877,21 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                           ],
                         ],
 
+                        if (isCoach && (status == 'booked' || status == 'pending')) ...[
+                          PrimaryButton(
+                            label: 'Accept Booking Request',
+                            icon: Icons.check_circle_rounded,
+                            onPressed: () async {
+                              await ref
+                                  .read(coachServiceProvider)
+                                  .respondToBooking(widget.sessionId, 'confirmed');
+                              if (mounted) _loadSession();
+                            },
+                            expanded: true,
+                          ),
+                          const SizedBox(height: SpacingScale.s8),
+                        ],
+
                         if (isCoach && (status == 'confirmed' || status == 'booked' || status == 'scheduled')) ...[
                           PrimaryButton(
                             label: 'Enter Athlete Check-In OTP',
@@ -869,6 +923,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                                 context,
                                 currentUserId: uid,
                                 initialSessionId: widget.sessionId,
+                                isPlayer: false,
                               );
                               if (verified == true && mounted) {
                                 _loadSession();
@@ -887,6 +942,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                                 context,
                                 currentUserId: uid,
                                 initialSessionId: widget.sessionId,
+                                isPlayer: true,
                               );
                               if (verified == true && mounted) {
                                 _loadSession();
@@ -930,7 +986,13 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                             expanded: true,
                           ),
                         ],
-                        if (status == 'cancelled' && isPlayer) ...[
+                        if (isPlayer &&
+                            const [
+                              'cancelled',
+                              'cancelled_by_coach',
+                              'cancelled_by_player',
+                              'rejected',
+                            ].contains(status)) ...[
                           PrimaryButton(
                             label: 'Book Another Coach',
                             icon: Icons.search_rounded,

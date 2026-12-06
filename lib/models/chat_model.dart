@@ -25,7 +25,7 @@ class ChatModel {
   final DateTime? updatedAt;
 
   factory ChatModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return ChatModel(
       chatId: doc.id,
       participants: (data['participants'] as List<dynamic>?)?.cast<String>() ?? [],
@@ -79,7 +79,7 @@ class ChatMessage {
   final DateTime? createdAt;
 
   factory ChatMessage.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return ChatMessage(
       messageId: doc.id,
       chatId: data['chatId'] as String? ?? '',

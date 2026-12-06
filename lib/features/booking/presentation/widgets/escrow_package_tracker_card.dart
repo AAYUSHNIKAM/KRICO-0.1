@@ -17,18 +17,28 @@ class EscrowPackageTrackerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? AppColors.surface : AppColors.lightSurface;
+    final cardSecondary = isDark ? AppColors.card : AppColors.lightSurfaceSecondary;
+    final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+    final textTertiary = isDark ? AppColors.textTertiary : AppColors.lightTextTertiary;
+    final accentColor = isDark ? AppColors.primary : AppColors.lightPrimary;
+    final ctaBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+    final ctaFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
     final isComplete = package.completedSessions >= package.totalSessions;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(SpacingScale.s20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: surfaceColor,
         borderRadius: AppRadius.brXl2,
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -61,7 +71,7 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                     const SizedBox(height: SpacingScale.s4),
                     Text(
                       package.title,
-                      style: AppTextStyles.heading3.copyWith(color: AppColors.textPrimary),
+                      style: AppTextStyles.heading3.copyWith(color: textPrimary),
                     ),
                   ],
                 ),
@@ -71,18 +81,18 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isComplete
                       ? AppColors.emerald.withValues(alpha: 0.15)
-                      : AppColors.primary.withValues(alpha: 0.15),
+                      : accentColor.withValues(alpha: 0.15),
                   borderRadius: AppRadius.brFull,
                   border: Border.all(
                     color: isComplete
                         ? AppColors.emerald.withValues(alpha: 0.4)
-                        : AppColors.primary.withValues(alpha: 0.4),
+                        : accentColor.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Text(
                   package.escrowState.label,
                   style: AppTextStyles.caption.copyWith(
-                    color: isComplete ? AppColors.emerald : AppColors.primary,
+                    color: isComplete ? AppColors.emerald : accentColor,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -95,7 +105,7 @@ class EscrowPackageTrackerCard extends StatelessWidget {
             borderRadius: AppRadius.brFull,
             child: LinearProgressIndicator(
               value: package.progressPercentage,
-              backgroundColor: AppColors.card,
+              backgroundColor: cardSecondary,
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.emerald),
               minHeight: 8,
             ),
@@ -106,12 +116,12 @@ class EscrowPackageTrackerCard extends StatelessWidget {
             children: [
               Text(
                 '${package.completedSessions} of ${package.totalSessions} Sessions Attended',
-                style: AppTextStyles.bodySm.copyWith(color: AppColors.textSecondary),
+                style: AppTextStyles.bodySm.copyWith(color: textSecondary),
               ),
               Text(
                 '${(package.progressPercentage * 100).toInt()}%',
                 style: AppTextStyles.bodySm.copyWith(
-                  color: AppColors.textPrimary,
+                  color: textPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -122,9 +132,9 @@ class EscrowPackageTrackerCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(SpacingScale.s12),
             decoration: BoxDecoration(
-              color: AppColors.card,
+              color: cardSecondary,
               borderRadius: AppRadius.brLg,
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: borderColor),
             ),
             child: Row(
               children: [
@@ -134,20 +144,20 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                     children: [
                       Text(
                         'Total Package',
-                        style: AppTextStyles.caption.copyWith(color: AppColors.textTertiary),
+                        style: AppTextStyles.caption.copyWith(color: textTertiary),
                       ),
                       const SizedBox(height: SpacingScale.s2),
                       Text(
                         '₹${package.totalAmount.toStringAsFixed(0)}',
                         style: AppTextStyles.title3.copyWith(
-                          color: AppColors.textPrimary,
+                          color: textPrimary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Container(width: 1, height: 32, color: AppColors.border),
+                Container(width: 1, height: 32, color: borderColor),
                 const SizedBox(width: SpacingScale.s12),
                 Expanded(
                   child: Column(
@@ -155,7 +165,7 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                     children: [
                       Text(
                         'Released to Coach',
-                        style: AppTextStyles.caption.copyWith(color: AppColors.textTertiary),
+                        style: AppTextStyles.caption.copyWith(color: textTertiary),
                       ),
                       const SizedBox(height: SpacingScale.s2),
                       Text(
@@ -168,7 +178,7 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Container(width: 1, height: 32, color: AppColors.border),
+                Container(width: 1, height: 32, color: borderColor),
                 const SizedBox(width: SpacingScale.s12),
                 Expanded(
                   child: Column(
@@ -176,7 +186,7 @@ class EscrowPackageTrackerCard extends StatelessWidget {
                     children: [
                       Text(
                         'Held in Escrow',
-                        style: AppTextStyles.caption.copyWith(color: AppColors.textTertiary),
+                        style: AppTextStyles.caption.copyWith(color: textTertiary),
                       ),
                       const SizedBox(height: SpacingScale.s2),
                       Text(
@@ -200,8 +210,8 @@ class EscrowPackageTrackerCard extends StatelessWidget {
               icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
               label: Text('Book Next Session (${package.remainingSessions} Left)'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: ctaBg,
+                foregroundColor: ctaFg,
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
               ),

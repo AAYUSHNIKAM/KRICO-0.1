@@ -140,14 +140,53 @@ class _AdminCouponSectionState extends ConsumerState<AdminCouponSection> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(code, style: AppTextStyles.buttonLg.copyWith(fontWeight: FontWeight.w800, color: AppColors.primary, letterSpacing: 1)),
+                              Text(
+                                code,
+                                style: AppTextStyles.buttonLg.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                                  letterSpacing: 1,
+                                ),
+                              ),
                               SizedBox(height: SpacingScale.s2),
                               Text(discount, style: AppTextStyles.caption.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
                             ],
                           ),
                         ),
-                        Icon(isActive ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                            size: 20, color: isActive ? AppColors.success : AppColors.danger),
+                        Switch(
+                          value: isActive,
+                          onChanged: (val) => ref
+                              .read(authServiceProvider)
+                              .toggleCouponStatus(doc.id, val),
+                          activeThumbColor: AppColors.success,
+                          activeTrackColor: AppColors.success.withValues(alpha: 0.3),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.danger),
+                          tooltip: 'Delete Coupon',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+                                title: Text('Delete Coupon?', style: TextStyle(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                                content: Text('Delete coupon code $code?', style: TextStyle(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                  ElevatedButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true) {
+                              await ref.read(authServiceProvider).deleteCoupon(doc.id);
+                            }
+                          },
+                        ),
                       ],
                     ),
                   );

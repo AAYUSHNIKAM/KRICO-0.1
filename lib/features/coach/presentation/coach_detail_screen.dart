@@ -13,7 +13,6 @@ import '../../../models/coach_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/booking_providers.dart';
 import '../../../services/providers.dart';
-import '../../../services/availability_service.dart';
 import '../../booking/presentation/widgets/availability_calendar.dart';
 
 class CoachDetailScreen extends ConsumerWidget {
@@ -73,16 +72,17 @@ class _CoachDetailContent extends StatelessWidget {
             SliverAppBar(
             expandedHeight: 240,
             pinned: true,
+            backgroundColor: isDark ? AppColors.surface : AppColors.heroLightCta,
+            foregroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.primary,
-                      AppColors.primaryLight,
-                    ],
+                    colors: isDark
+                        ? const [AppColors.surfaceSecondary, AppColors.surface]
+                        : const [AppColors.heroLightCta, Color(0xFF2F372B)],
                   ),
                 ),
                 child: SafeArea(
@@ -153,6 +153,92 @@ class _CoachDetailContent extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (context.isPhone) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.card : AppColors.lightCard,
+                        borderRadius: AppRadius.brXl2,
+                        border: Border.all(
+                          color: (isDark ? AppColors.border : AppColors.lightBorder)
+                              .withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 26,
+                            backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                            backgroundImage: (coach.photoUrl != null && coach.photoUrl!.isNotEmpty)
+                                ? NetworkImage(coach.photoUrl!)
+                                : null,
+                            child: (coach.photoUrl == null || coach.photoUrl!.isEmpty)
+                                ? Text(
+                                    initials,
+                                    style: TextStyle(
+                                      color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: SpacingScale.s12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        coach.name,
+                                        style: AppTextStyles.title2.copyWith(
+                                          color: textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (coach.isVerified) ...[
+                                      const SizedBox(width: 4),
+                                      const Icon(Icons.verified_rounded, color: AppColors.success, size: 16),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${coach.specialization ?? 'Sports Coach'} • ${coach.city ?? 'Remote'}',
+                                  style: AppTextStyles.caption.copyWith(color: textSecondary),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded, size: 14, color: AppColors.gold),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      coach.rating.toStringAsFixed(1),
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      ' (${coach.totalReviews} reviews)',
+                                      style: AppTextStyles.caption.copyWith(color: textSecondary),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   _buildStatsRow(coach, textSecondary, textPrimary),
                   const SizedBox(height: SpacingScale.s20),
                   if (coach.bio != null && coach.bio!.isNotEmpty) ...[
@@ -245,7 +331,24 @@ class _CoachDetailContent extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       ElevatedButton(
-                                        onPressed: () => context.push('/booking', extra: coach),
+                                        onPressed: () {
+                                          final normalizedSlot = DateFormat('h:mm a').format(session.dateTime);
+                                          context.push(
+                                            '/booking',
+                                            extra: {
+                                              'coach': coach,
+                                              'initialDate': DateTime(
+                                                session.dateTime.year,
+                                                session.dateTime.month,
+                                                session.dateTime.day,
+                                              ),
+                                              'initialSlot': normalizedSlot,
+                                              'initialSport': session.sport,
+                                              if (session.amount > 0)
+                                                'initialPrice': session.amount,
+                                            },
+                                          );
+                                        },
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: AppColors.primary,
                                           foregroundColor: const Color(0xFF0F172A),
@@ -411,7 +514,7 @@ class _CoachDetailContent extends StatelessWidget {
       children: [
         _buildStatItem(Icons.work_rounded, '${coach.experience}', 'Years Exp', textSecondary, textPrimary),
         _buildDivider(),
-        _buildStatItem(Icons.people_rounded, '${coach.totalReviews}', 'Students', textSecondary, textPrimary),
+        _buildStatItem(Icons.rate_review_rounded, '${coach.totalReviews}', 'Reviews', textSecondary, textPrimary),
         _buildDivider(),
         _buildStatItem(Icons.sports_rounded, coach.specialization ?? 'General', 'Sport', textSecondary, textPrimary),
       ],
@@ -422,7 +525,7 @@ class _CoachDetailContent extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
+          Icon(icon, size: 20, color: isDark ? AppColors.primary : AppColors.lightPrimary),
           const SizedBox(height: SpacingScale.s4),
           Text(value, style: AppTextStyles.title2.copyWith(fontWeight: FontWeight.w700, color: textPrimary)),
           Text(label, style: AppTextStyles.caption.copyWith(color: textSecondary)),
@@ -545,26 +648,45 @@ class _AvailabilitySectionState extends ConsumerState<_AvailabilitySection> {
     return upcoming.isEmpty ? null : upcoming.first;
   }
 
-  Widget _slotChip(String slot, bool isDark) {
-    final parts = slot.split(':');
-    final hour = int.tryParse(parts.firstOrNull ?? '') ?? 0;
-    final minute = parts.length > 1 ? parts[1] : '00';
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    final label = '${displayHour.toString().padLeft(2, '0')}:$minute $period';
+  Widget _slotChip(String slot, DateTime selectedDate, bool isDark) {
+    final trimmed = slot.trim();
+    final String label;
+    if (trimmed.toUpperCase().contains('AM') || trimmed.toUpperCase().contains('PM')) {
+      label = trimmed;
+    } else {
+      final parts = trimmed.split(':');
+      final hour = int.tryParse(parts.firstOrNull ?? '') ?? 0;
+      final minute = parts.length > 1 ? parts[1] : '00';
+      final period = hour >= 12 ? 'PM' : 'AM';
+      final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+      label = '${displayHour.toString().padLeft(2, '0')}:$minute $period';
+    }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s8),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.card : AppColors.lightCard,
-        borderRadius: AppRadius.brLg,
-        border: Border.all(color: (isDark ? AppColors.border : AppColors.lightBorder).withValues(alpha: 0.5)),
+    return InkWell(
+      onTap: () => context.push(
+        '/booking',
+        extra: {
+          'coach': widget.coach,
+          'initialDate': selectedDate,
+          'initialSlot': label,
+        },
       ),
-      child: Text(
-        label,
-        style: AppTextStyles.button.copyWith(
-          color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
-          fontWeight: FontWeight.w500,
+      borderRadius: AppRadius.brLg,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s8),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.card : AppColors.lightCard,
+          borderRadius: AppRadius.brLg,
+          border: Border.all(
+            color: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.4),
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.button.copyWith(
+            color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -648,22 +770,29 @@ class _AvailabilitySectionState extends ConsumerState<_AvailabilitySection> {
                 const SizedBox(height: SpacingScale.s8),
                 slotAsync.when(
                   data: (slots) {
-                    final displaySlots = slots.isNotEmpty ? slots : AvailabilityService.defaultSlots;
+                    if (slots.isEmpty) {
+                      return Text(
+                        'No open slots on this date. Select another highlighted day.',
+                        style: AppTextStyles.bodySm.copyWith(color: textSecondary),
+                      );
+                    }
                     return Wrap(
                       spacing: SpacingScale.s8,
                       runSpacing: SpacingScale.s8,
-                      children: displaySlots.map((slot) => _slotChip(slot, isDark)).toList(),
+                      children: slots.map((slot) => _slotChip(slot, effectiveDate, isDark)).toList(),
                     );
                   },
-                  loading: () => Wrap(
-                    spacing: SpacingScale.s8,
-                    runSpacing: SpacingScale.s8,
-                    children: AvailabilityService.defaultSlots.map((slot) => _slotChip(slot, isDark)).toList(),
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   ),
-                  error: (e, _) => Wrap(
-                    spacing: SpacingScale.s8,
-                    runSpacing: SpacingScale.s8,
-                    children: AvailabilityService.defaultSlots.map((slot) => _slotChip(slot, isDark)).toList(),
+                  error: (e, _) => Text(
+                    'Could not load time slots for this date.',
+                    style: AppTextStyles.bodySm.copyWith(color: AppColors.danger),
                   ),
                 ),
               ],
@@ -985,7 +1114,7 @@ class _TrainingCurriculumSection extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        (coach.specialization ?? 'Sports') + ' Standard Training Framework',
+                        '${coach.specialization ?? 'Sports'} Standard Training Framework',
                         style: AppTextStyles.title3.copyWith(fontWeight: FontWeight.w700, color: textPrimary),
                       ),
                     ),
@@ -1078,7 +1207,7 @@ class _TrainingCurriculumSection extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              sub.percentageAllocation.toString() + '% XP',
+                              '${sub.percentageAllocation}% XP',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -1113,7 +1242,7 @@ class _TrainingCurriculumSection extends StatelessWidget {
                                     if (sub.completionCriteria.isNotEmpty)
                                       Expanded(
                                         child: Text(
-                                          'Criteria: ' + sub.completionCriteria,
+                                          'Criteria: ${sub.completionCriteria}',
                                           style: const TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
@@ -1125,7 +1254,7 @@ class _TrainingCurriculumSection extends StatelessWidget {
                                       ),
                                     if (sub.progressTrackingField.isNotEmpty)
                                       Text(
-                                        'Metric: ' + sub.progressTrackingField,
+                                        'Metric: ${sub.progressTrackingField}',
                                         style: TextStyle(
                                           fontSize: 10,
                                           color: textSecondary,

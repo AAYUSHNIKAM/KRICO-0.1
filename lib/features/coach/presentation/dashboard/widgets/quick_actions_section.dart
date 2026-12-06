@@ -10,8 +10,11 @@ import '../../../../../design_system/typography/text_styles.dart';
 import '../../../../../design_system/spacing/spacing_scale.dart';
 import '../../../../../design_system/radius/radius.dart';
 import '../../../../../design_system/responsive/responsive_helpers.dart';
+import '../../../../../design_system/layouts/premium_shell.dart';
 import '../../../../../design_system/tokens/duration_tokens.dart';
+import '../../../../../models/user_model.dart';
 import '../../../../../services/providers.dart';
+import '../../../../home/presentation/workspace_destinations.dart';
 
 class CoachQuickActionsSection extends ConsumerWidget {
   final String coachId;
@@ -60,14 +63,20 @@ class CoachQuickActionsSection extends ConsumerWidget {
         iconBg: AppColors.purple,
         title: 'Academy Jobs',
         subtitle: 'Browse opportunities',
-        route: AppRoutes.home,
+        function: (context) {
+          final idx = workspaceDestinations(UserRole.coach).indexWhere((d) => d.id == 'jobs');
+          if (idx >= 0) WorkspaceNavigation.go(context, idx);
+        },
       ),
       _ActionData(
-        icon: Icons.videocam_rounded,
+        icon: Icons.people_alt_rounded,
         iconBg: AppColors.orange,
-        title: 'Video Tips',
-        subtitle: 'Share training videos',
-        route: '/video-analysis',
+        title: 'My Students',
+        subtitle: 'Roster & progress',
+        function: (context) {
+          final idx = workspaceDestinations(UserRole.coach).indexWhere((d) => d.id == 'students');
+          if (idx >= 0) WorkspaceNavigation.go(context, idx);
+        },
       ),
       _ActionData(
         icon: Icons.analytics_rounded,
@@ -109,17 +118,23 @@ class CoachQuickActionsSection extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: SpacingScale.s16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: isDesktop ? 6 : (isTablet ? 3 : 2),
-              crossAxisSpacing: SpacingScale.s10,
-              mainAxisSpacing: SpacingScale.s10,
-              childAspectRatio: isDesktop ? 1.2 : 1.1,
-            ),
-            itemCount: actions.length,
-            itemBuilder: (context, i) => _ActionCard(data: actions[i], index: i),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w >= 720 ? 3 : 2;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: SpacingScale.s10,
+                  mainAxisSpacing: SpacingScale.s10,
+                  childAspectRatio: cols >= 3 ? 1.35 : 1.15,
+                ),
+                itemCount: actions.length,
+                itemBuilder: (context, i) => _ActionCard(data: actions[i], index: i),
+              );
+            },
           ),
         ],
       ),
@@ -182,7 +197,7 @@ class CoachQuickActionsSection extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Coaching Performance Report', style: AppTextStyles.title2.copyWith(color: textPrimary, fontWeight: FontWeight.bold)),
-                        Text('Current Cycle \u2022 Pune Pilot Operations', style: AppTextStyles.bodySm.copyWith(color: textSecondary)),
+                        Text('Live Cycle • Session & Revenue Summary', style: AppTextStyles.bodySm.copyWith(color: textSecondary)),
                       ],
                     ),
                   ),
@@ -191,11 +206,14 @@ class CoachQuickActionsSection extends ConsumerWidget {
               const SizedBox(height: SpacingScale.s20),
               sessionsSnap.when(
                 data: (snap) {
-                  final docs = snap.docs.map((d) => d.data()).toList();
+                  final docs = snap.docs.map((d) => d.data()).where((d) {
+                    final s = (d['status'] as String? ?? '').toLowerCase();
+                    return s != 'cancelled' && s != 'cancelled_by_coach' && s != 'cancelled_by_player' && s != 'rejected';
+                  }).toList();
                   final totalSessions = docs.length;
                   final completedSessions = docs.where((d) => d['status'] == 'completed' || d['attendanceVerified'] == true).length;
                   final attendanceRate = totalSessions > 0 ? ((completedSessions / totalSessions) * 100).toInt() : 100;
-                  final grossRevenue = docs.fold<double>(0.0, (sum, d) => sum + ((d['price'] as num?)?.toDouble() ?? 0.0));
+                  final grossRevenue = docs.fold<double>(0.0, (sum, d) => sum + (((d['amount'] ?? d['price']) as num?)?.toDouble() ?? 0.0));
                   final netEarnings = grossRevenue * 0.90; // 90% net after 10% platform fee
                   final athleteIds = docs.map((d) => d['playerId'] as String?).where((id) => id != null && id.isNotEmpty).toSet().length;
 
@@ -304,7 +322,8 @@ class CoachQuickActionsSection extends ConsumerWidget {
                       ),
                       onPressed: () {
                         Navigator.pop(ctx);
-                        context.push(AppRoutes.home);
+                        final idx = workspaceDestinations(UserRole.coach).indexWhere((d) => d.id == 'earnings');
+                        if (idx >= 0) WorkspaceNavigation.go(context, idx);
                       },
                     ),
                   ),

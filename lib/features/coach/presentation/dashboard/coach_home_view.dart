@@ -484,7 +484,7 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
-                  onPressed: () => context.push('/coach-training-routines/' + (coach.coachId.isNotEmpty ? coach.coachId : widget.user.uid)),
+                  onPressed: () => context.push('/coach-training-routines/${coach.coachId.isNotEmpty ? coach.coachId : widget.user.uid}'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.danger,
                     foregroundColor: Colors.white,
@@ -646,7 +646,11 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
         double todayEarnings = 0;
         for (final doc in todaySessions) {
           final data = doc.data();
-          todayEarnings += (data['price'] as num?)?.toDouble() ?? 0;
+          final s = (data['status'] as String? ?? '').toLowerCase();
+          if (s == 'cancelled' || s == 'cancelled_by_coach' || s == 'cancelled_by_player' || s == 'rejected') {
+            continue;
+          }
+          todayEarnings += ((data['amount'] ?? data['price']) as num?)?.toDouble() ?? 0;
         }
 
         return LayoutBuilder(builder: (context, constraints) {
@@ -695,7 +699,10 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                 title: "TODAY'S VALUE",
                 value: '\u20B9${todayEarnings.toInt()}',
                 subtitle: 'Session billing',
-                onTap: () => WorkspaceNavigation.go(context, 5),
+                onTap: () {
+                  final idx = workspaceDestinations(UserRole.coach).indexWhere((d) => d.id == 'earnings');
+                  WorkspaceNavigation.go(context, idx >= 0 ? idx : 7);
+                },
               ),
             ],
           );
@@ -1300,11 +1307,13 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
     required Map<String, dynamic> data,
     required int index,
   }) {
-    final dateTime = (data['dateTime'] as Timestamp).toDate();
+    final rawDt = data['dateTime'];
+    final dateTime = rawDt is Timestamp ? rawDt.toDate() : (rawDt is DateTime ? rawDt : DateTime.now());
+    final playerId = data['playerId'] as String? ?? '';
     final sport = data['sport'] as String? ?? 'General Training';
     final status = data['status'] as String? ?? 'booked';
     final venue = data['venue'] as String? ?? 'Home Turf / Field';
-    final price = (data['price'] as num?)?.toDouble() ?? 0;
+    final price = ((data['amount'] ?? data['price']) as num?)?.toDouble() ?? 0;
 
     final now = DateTime.now();
     final endEstimate = dateTime.add(const Duration(minutes: 60));
@@ -1553,68 +1562,6 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      if (status != 'completed') ...[
-                        Expanded(
-                          child: InkWell(
-                            onTap: () async {
-                              await ref.read(coachServiceProvider).checkOutSession(sessionId);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Row(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(10),
-                                          child: Image.asset(
-                                            'assets/animations/success_check.gif',
-                                            width: 22,
-                                            height: 22,
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        const Expanded(
-                                          child: Text('Attendance marked and session completed!'),
-                                        ),
-                                      ],
-                                    ),
-                                    backgroundColor: AppColors.success,
-                                  ),
-                                );
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : AppColors.lightSurfaceSecondary,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isDark ? const Color(0xFF334155) : AppColors.lightBorderHover,
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF10B981)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Mark Complete',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
                       Expanded(
                         child: InkWell(
                           onTap: () => context.push('/session/$sessionId'),
@@ -1622,26 +1569,30 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-                              ),
+                              color: isDark ? null : AppColors.heroLightCta,
+                              gradient: isDark
+                                  ? const LinearGradient(
+                                      colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                                    )
+                                  : null,
                               borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.25),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.launch_rounded, size: 15, color: Colors.white),
-                                SizedBox(width: 6),
+                                Icon(
+                                  status != 'completed'
+                                      ? Icons.verified_user_outlined
+                                      : Icons.receipt_long_rounded,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'View Session',
-                                  style: TextStyle(
+                                  status != 'completed'
+                                      ? 'Check-In / Complete'
+                                      : 'View Session Summary',
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
@@ -1654,7 +1605,21 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                       ),
                       const SizedBox(width: 8),
                       InkWell(
-                        onTap: () => context.push('/chat'),
+                        onTap: () async {
+                          if (playerId.isEmpty) {
+                            context.push('/chat');
+                            return;
+                          }
+                          final router = GoRouter.of(context);
+                          try {
+                            final chatId = await ref
+                                .read(chatServiceProvider)
+                                .getOrCreateDirectChat(widget.user.uid, playerId);
+                            router.push('/chat/$chatId', extra: playerId);
+                          } catch (_) {
+                            router.push('/chat');
+                          }
+                        },
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.all(8),
@@ -1737,7 +1702,7 @@ class _CoachHomeViewState extends ConsumerState<CoachHomeView> {
                 accentColor: AppColors.primary,
                 title: 'Training Routines & XP',
                 subtitle: 'Manage 100% routines',
-                onTap: () => context.push('/coach-training-routines/' + widget.user.uid),
+                onTap: () => context.push('/coach-training-routines/${widget.user.uid}'),
               ),
 _actionCard(
                 width: width,
@@ -1773,7 +1738,11 @@ _actionCard(
                 accentColor: const Color(0xFFF59E0B),
                 title: 'Earnings & Escrow',
                 subtitle: 'Check revenue & payouts',
-                onTap: () => WorkspaceNavigation.go(context, 5), // Earnings tab
+                onTap: () {
+                  final idx = workspaceDestinations(UserRole.coach)
+                      .indexWhere((d) => d.id == 'earnings');
+                  WorkspaceNavigation.go(context, idx >= 0 ? idx : 7);
+                },
               ),
             ],
           );

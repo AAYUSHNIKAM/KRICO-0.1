@@ -26,7 +26,7 @@ class CollapsedSidebarTile extends StatelessWidget {
         ? (isDark ? AppColors.selected : AppColors.lightSelected)
         : Colors.transparent;
     final fgColor = selected
-        ? AppColors.primary
+        ? (isDark ? AppColors.primary : AppColors.lightPrimary)
         : (isDark ? AppColors.textSecondary : AppColors.lightTextSecondary);
 
     final tile = Padding(

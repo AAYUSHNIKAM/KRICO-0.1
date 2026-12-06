@@ -47,7 +47,7 @@ class UserModel {
   final double? hourlyRate;
 
   factory UserModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return UserModel(
       uid: doc.id,
       email: data['email'] as String? ?? '',

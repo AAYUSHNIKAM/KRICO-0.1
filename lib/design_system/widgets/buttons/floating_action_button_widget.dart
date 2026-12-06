@@ -18,8 +18,11 @@ class AppFloatingActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = color ?? AppColors.primary;
-    final fgColor = AppColors.textInverse;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = color ?? (isDark ? AppColors.primary : AppColors.heroLightCta);
+    final fgColor = ThemeData.estimateBrightnessForColor(bgColor) == Brightness.dark
+        ? Colors.white
+        : AppColors.textInverse;
 
     if (label != null) {
       return FloatingActionButton.extended(

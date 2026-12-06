@@ -62,19 +62,25 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       });
     });
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgGradient = isDark
+        ? const [Color(0xFF0A0A0F), Color(0xFF12121A), Color(0xFF1A1A25)]
+        : const [AppColors.lightBackground, AppColors.lightSurfaceSecondary, AppColors.lightBackground];
+    final logoGradient = isDark ? _logoGradient : const [AppColors.heroLightCta, Color(0xFF2F372B)];
+    final logoIconColor = isDark ? const Color(0xFF090A0F) : AppColors.lightVoltBadge;
+    final titleColor = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final subColor = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+    final spinnerColor = (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.85);
+
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0A0A0F),
-              Color(0xFF12121A),
-              Color(0xFF1A1A25),
-            ],
+            colors: bgGradient,
           ),
         ),
         child: Stack(
@@ -87,7 +93,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 height: 300,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: 0.04),
+                  color: (isDark ? AppColors.primary : AppColors.lightVoltBadge)
+                      .withValues(alpha: isDark ? 0.04 : 0.14),
                 ),
               ),
             ),
@@ -99,7 +106,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 height: 400,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.purple.withValues(alpha: 0.03),
+                  color: (isDark ? AppColors.purple : AppColors.lightAccentOrange)
+                      .withValues(alpha: isDark ? 0.03 : 0.08),
                 ),
               ),
             ),
@@ -111,23 +119,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     width: 100,
                     height: 100,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: _logoGradient),
+                      gradient: LinearGradient(colors: logoGradient),
                       borderRadius: AppRadius.brXl3,
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFCCFF00).withValues(alpha: 0.4),
+                          color: (isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta)
+                              .withValues(alpha: isDark ? 0.4 : 0.2),
                           blurRadius: 36,
                           offset: const Offset(0, 10),
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.sports_rounded, size: 60, color: Color(0xFF090A0F)),
+                    child: Icon(Icons.sports_rounded, size: 60, color: logoIconColor),
                   ).animate().scale(duration: DurationTokens.xl, curve: Curves.elasticOut),
                   SizedBox(height: SpacingScale.s24),
                   Text(
                     'KRICO',
                     style: AppTextStyles.display.copyWith(
-                      color: Colors.white,
+                      color: titleColor,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 2.0,
                     ),
@@ -136,7 +145,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   Text(
                     'Krida • Coach • Community',
                     style: AppTextStyles.bodyLg.copyWith(
-                      color: AppColors.textSecondary,
+                      color: subColor,
                       letterSpacing: 0.8,
                     ),
                   ).animate().fadeIn(duration: DurationTokens.slower, delay: 800.ms).slideY(begin: 0.3, end: 0),
@@ -146,7 +155,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     height: 24,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary.withValues(alpha: 0.8)),
+                      valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
                     ),
                   ).animate().fadeIn(delay: 1200.ms),
                 ],

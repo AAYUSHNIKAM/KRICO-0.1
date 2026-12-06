@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CheckInResult {
@@ -21,7 +21,7 @@ class SessionQrService {
   SessionQrService({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
-  /// Generates a tamper-evident QR payload containing session metadata and signature
+  /// Generates a tamper-evident QR payload containing session metadata and signature.
   static String generateSessionQrPayload({
     required String sessionId,
     required String coachId,
@@ -45,12 +45,18 @@ class SessionQrService {
     return jsonEncode(payloadMap);
   }
 
-  /// Extracts the 6-character quick pin from a session ID for manual check-in
+  /// Extracts a deterministic 6-digit numeric PIN from a session ID.
+  /// Uses FNV-1a style polynomial hash so the output is stable across platforms/isolates.
   static String getQuickPin(String sessionId) {
-    return (sessionId.hashCode.abs() % 900000 + 100000).toString();
+    var hash = 2166136261;
+    for (final unit in sessionId.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 16777619) & 0x7fffffff;
+    }
+    return (hash % 900000 + 100000).toString();
   }
 
-  /// Verifies the QR payload or quick PIN and marks session attendance in Firestore
+  /// Verifies the QR payload or quick PIN and marks session attendance (`checked_in`) in Firestore.
   Future<CheckInResult> verifyAndRecordAttendance({
     required String rawPayload,
     required String attendeeUserId,
@@ -59,6 +65,8 @@ class SessionQrService {
     try {
       String sessionId;
       String? expectedPlayerId;
+      String? expectedCoachId;
+      String? payloadPin;
 
       if (rawPayload.trim().startsWith('{')) {
         final Map<String, dynamic> data = jsonDecode(rawPayload);
@@ -68,40 +76,38 @@ class SessionQrService {
             message: 'Invalid QR code. Please scan a valid KRICO session QR.',
           );
         }
-        sessionId = data['sessionId'] as String;
+        sessionId = data['sessionId'] as String? ?? '';
         expectedPlayerId = data['playerId'] as String?;
+        expectedCoachId = data['coachId'] as String?;
+        payloadPin = data['pin'] as String?;
+        if (sessionId.isEmpty) {
+          return CheckInResult(
+            success: false,
+            message: 'Invalid QR payload: missing session ID.',
+          );
+        }
       } else {
         final input = rawPayload.trim();
         if (RegExp(r'^\d{6}$').hasMatch(input)) {
           String? foundId;
           final pinSessions = await _firestore
               .collection('sessions')
-              .where('status', isEqualTo: 'booked')
-              .limit(30)
+              .where('status', whereIn: ['booked', 'confirmed', 'scheduled'])
+              .limit(40)
               .get();
           for (final doc in pinSessions.docs) {
-            if (getQuickPin(doc.id) == input || doc.data()['quickPin'] == input) {
+            final d = doc.data();
+            if (getQuickPin(doc.id) == input ||
+                d['quickPin'] == input ||
+                d['checkInOtp'] == input) {
               foundId = doc.id;
               break;
             }
           }
           if (foundId == null) {
-            final pinBookings = await _firestore
-                .collection('bookings')
-                .where('status', isEqualTo: 'booked')
-                .limit(30)
-                .get();
-            for (final doc in pinBookings.docs) {
-              if (getQuickPin(doc.id) == input || doc.data()['quickPin'] == input) {
-                foundId = doc.id;
-                break;
-              }
-            }
-          }
-          if (foundId == null) {
             return CheckInResult(
               success: false,
-              message: 'No active session found matching PIN "$input". Please check with coach.',
+              message: 'No active session found matching PIN "$input". Please check with your coach.',
             );
           }
           sessionId = foundId;
@@ -110,154 +116,117 @@ class SessionQrService {
         }
       }
 
-      // Check sessions collection
       final sessionRef = _firestore.collection('sessions').doc(sessionId);
       final sessionSnap = await sessionRef.get();
 
       if (!sessionSnap.exists) {
-        // Fallback check in bookings collection
-        final bookingRef = _firestore.collection('bookings').doc(sessionId);
-        final bookingSnap = await bookingRef.get();
-
-        if (!bookingSnap.exists) {
-          return CheckInResult(
-            success: false,
-            message: 'Session record not found. Please verify the QR or session PIN.',
-          );
-        }
-
-        final bookingData = bookingSnap.data()!;
-        final bPlayerId = bookingData['playerId'] as String?;
-        final bStatus = bookingData['status'] as String?;
-
-        if (bStatus == 'completed') {
-          return CheckInResult(
-            success: false,
-            message: 'This session has already been marked as attended and completed.',
-          );
-        }
-
-        if (expectedPlayerId != null && bPlayerId != null && bPlayerId != attendeeUserId) {
-          if (isPlayer && attendeeUserId != bPlayerId) {
-            return CheckInResult(
-              success: false,
-              message: 'This session belongs to a different athlete account.',
-            );
-          }
-        }
-
-        final batch = _firestore.batch();
-        batch.update(bookingRef, {
-          'status': 'completed',
-          'attendanceVerified': true,
-          'attendanceVerifiedAt': FieldValue.serverTimestamp(),
-          'verifiedBy': attendeeUserId,
-          'escrowStatus': 'released_to_coach',
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-
-        final packageId = bookingData['packageId'] as String?;
-        if (packageId != null && packageId.isNotEmpty) {
-          final pkgRef = _firestore.collection('coaching_packages').doc(packageId);
-          batch.update(pkgRef, {
-            'completedSessions': FieldValue.increment(1),
-            'lastSessionCompletedAt': FieldValue.serverTimestamp(),
-            'escrowState': 'partially_released',
-          });
-        }
-
-        await batch.commit();
-
         return CheckInResult(
-          success: true,
-          message: 'Attendance verified successfully! Session marked complete.',
-          sessionId: sessionId,
-          verifiedAt: DateTime.now(),
+          success: false,
+          message: 'Session record not found. Please verify the QR or session PIN.',
         );
       }
 
       final sData = sessionSnap.data()!;
       final sPlayerId = sData['playerId'] as String?;
-      final sStatus = sData['status'] as String?;
+      final sBookedBy = sData['bookedBy'] as String?;
+      final sCoachId = sData['coachId'] as String? ?? '';
+      final sStatus = (sData['status'] as String? ?? '').toLowerCase();
 
       if (sStatus == 'completed') {
         return CheckInResult(
           success: false,
-          message: 'Attendance already recorded for this session.',
+          message: 'Attendance already recorded and session completed.',
         );
       }
-
-      if (isPlayer && sPlayerId != null && sPlayerId.isNotEmpty && sPlayerId != attendeeUserId) {
+      if (sStatus == 'checked_in' || sStatus == 'in_progress') {
         return CheckInResult(
           success: false,
-          message: 'Attendance mismatch: This session was scheduled for a different athlete.',
+          message: 'Athlete is already checked in for this session.',
+        );
+      }
+      if (sStatus == 'cancelled' ||
+          sStatus == 'cancelled_by_coach' ||
+          sStatus == 'cancelled_by_player' ||
+          sStatus == 'rejected') {
+        return CheckInResult(
+          success: false,
+          message: 'Cannot check in to a cancelled or declined session.',
         );
       }
 
-      final coachId = sData['coachId'] as String? ?? '';
-      final sessionAmount = (sData['amount'] as num?)?.toDouble() ?? 0.0;
-      final coachGrossPayout = sessionAmount * 0.90; // 90% payout, 10% platform fee
-
-      // Check if coach has pending penalty deductions
-      double penaltyDeducted = 0.0;
-      if (coachId.isNotEmpty) {
-        try {
-          final coachDoc = await _firestore.collection('coaches').doc(coachId).get();
-          if (coachDoc.exists) {
-            final activePenalty = (coachDoc.data()?['penaltyBalance'] as num?)?.toDouble() ?? 0.0;
-            if (activePenalty > 0) {
-              penaltyDeducted = activePenalty.clamp(0.0, coachGrossPayout);
-            }
-          }
-        } catch (_) {}
+      // Verify QR pin & coach signature when coming from JSON QR payload
+      if (payloadPin != null &&
+          payloadPin != getQuickPin(sessionId) &&
+          payloadPin != sData['checkInOtp']) {
+        return CheckInResult(
+          success: false,
+          message: 'QR verification token mismatch. Please regenerate the QR code.',
+        );
+      }
+      if (expectedCoachId != null && expectedCoachId.isNotEmpty && sCoachId != expectedCoachId) {
+        return CheckInResult(
+          success: false,
+          message: 'QR coach mismatch for this session.',
+        );
       }
 
-      final netCoachPayout = coachGrossPayout - penaltyDeducted;
+      if (isPlayer) {
+        final isAuthorizedPlayer =
+            (sPlayerId != null && sPlayerId == attendeeUserId) ||
+            (sBookedBy != null && sBookedBy == attendeeUserId) ||
+            (expectedPlayerId != null && expectedPlayerId == attendeeUserId);
+        if (!isAuthorizedPlayer) {
+          return CheckInResult(
+            success: false,
+            message: 'Attendance mismatch: This session was scheduled for a different athlete.',
+          );
+        }
+      } else {
+        if (sCoachId.isNotEmpty && sCoachId != attendeeUserId) {
+          return CheckInResult(
+            success: false,
+            message: 'Coach mismatch: Only the assigned coach can verify this session.',
+          );
+        }
+      }
 
+      final checkoutOtp = getQuickPin('${sessionId}_checkout');
       final batch = _firestore.batch();
       batch.update(sessionRef, {
-        'status': 'completed',
+        'status': 'checked_in',
         'attendanceVerified': true,
+        'checkedInAt': FieldValue.serverTimestamp(),
         'attendanceVerifiedAt': FieldValue.serverTimestamp(),
         'verifiedBy': attendeeUserId,
-        'escrowStatus': 'released_to_coach',
-        'grossCoachPayout': coachGrossPayout,
-        'penaltyDeducted': penaltyDeducted,
-        'netCoachPayout': netCoachPayout,
+        'checkInMethod': rawPayload.trim().startsWith('{') ? 'qr_scan' : 'otp_pin',
+        'checkoutOtp': checkoutOtp,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // Clear deducted penalty from coach record
-      if (penaltyDeducted > 0) {
-        final coachRef = _firestore.collection('coaches').doc(coachId);
-        batch.update(coachRef, {
-          'penaltyBalance': FieldValue.increment(-penaltyDeducted),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      final bookingRef = _firestore.collection('bookings').doc(sessionId);
-      batch.set(bookingRef, {
-        'status': 'completed',
-        'attendanceVerified': true,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-
-      // Check if attendee is a linked child with a parent account
+      // Notify parent if attendee is a linked child
       if (sPlayerId != null && sPlayerId.isNotEmpty) {
         try {
-          final playerSnapDoc = await _firestore.collection('users').doc(sPlayerId).get();
-          final parentId = playerSnapDoc.data()?['parentId'] as String?;
-          final playerName = playerSnapDoc.data()?['name'] as String? ?? 'Your athlete';
+          var playerDoc = await _firestore.collection('players').doc(sPlayerId).get();
+          String? parentId = playerDoc.data()?['parentId'] as String?;
+          String playerName = playerDoc.data()?['name'] as String? ?? '';
+          if (parentId == null || parentId.isEmpty) {
+            final userDoc = await _firestore.collection('users').doc(sPlayerId).get();
+            parentId = userDoc.data()?['parentId'] as String?;
+            if (playerName.isEmpty) {
+              playerName = userDoc.data()?['name'] as String? ?? 'Your athlete';
+            }
+          }
+          if (playerName.isEmpty) playerName = 'Your athlete';
           if (parentId != null && parentId.isNotEmpty) {
             final parentNotifRef = _firestore.collection('notifications').doc();
             batch.set(parentNotifRef, {
               'notificationId': parentNotifRef.id,
               'userId': parentId,
               'title': 'Athlete Check-In Confirmed',
-              'message': '$playerName has safely checked in for their training session.',
+              'body': '$playerName has safely checked in for their training session.',
               'type': 'attendance',
-              'sessionId': sessionId,
+              'refId': sessionId,
+              'isRead': false,
               'createdAt': FieldValue.serverTimestamp(),
             });
           }
@@ -266,20 +235,16 @@ class SessionQrService {
 
       await batch.commit();
 
-      final penaltyMessage = penaltyDeducted > 0
-          ? ' (₹${penaltyDeducted.toInt()} previous cancellation penalty settled)'
-          : '';
-
       return CheckInResult(
         success: true,
-        message: 'Attendance verified successfully! Coach payout released$penaltyMessage.',
+        message: 'Check-in verified! Complete training routines & checkout OTP when finished.',
         sessionId: sessionId,
         verifiedAt: DateTime.now(),
       );
     } catch (e) {
       return CheckInResult(
         success: false,
-        message: 'Error verifying attendance: ${e.toString()}',
+        message: 'Error verifying attendance: $e',
       );
     }
   }

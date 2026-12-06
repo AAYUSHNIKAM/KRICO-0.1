@@ -24,6 +24,9 @@ class WorkspaceNavigation extends InheritedWidget {
   const WorkspaceNavigation({super.key, required this.select, required super.child});
   final ValueChanged<int> select;
 
+  static WorkspaceNavigation? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkspaceNavigation>();
+
   static void go(BuildContext context, int index) =>
       context.dependOnInheritedWidgetOfExactType<WorkspaceNavigation>()?.select(index);
 
@@ -55,6 +58,7 @@ class PremiumShell extends ConsumerStatefulWidget {
 
 class _PremiumShellState extends ConsumerState<PremiumShell> {
   int _currentIndex = 0;
+  final List<int> _tabHistory = [];
   bool _drawerOpen = false;
 
   @override
@@ -64,7 +68,18 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
   }
 
   void _onNavChanged(int index) {
-    setState(() => _currentIndex = index);
+    if (index == _currentIndex) return;
+    setState(() {
+      _tabHistory.add(_currentIndex);
+      if (_tabHistory.length > 20) _tabHistory.removeAt(0);
+      _currentIndex = index;
+    });
+  }
+
+  void _goBackTab() {
+    setState(() {
+      _currentIndex = _tabHistory.isNotEmpty ? _tabHistory.removeLast() : 0;
+    });
   }
 
   void _toggleDrawer() {
@@ -176,7 +191,7 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
           if (_drawerOpen) {
             _closeDrawer();
           } else {
-            _onNavChanged(0);
+            _goBackTab();
           }
         }
       },
@@ -192,7 +207,7 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
                         ? AppColors.textPrimary
                         : AppColors.lightTextPrimary,
                   ),
-                  onPressed: () => _onNavChanged(0),
+                  onPressed: _goBackTab,
                   style: IconButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
@@ -223,17 +238,21 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [AppColors.primary, AppColors.emerald],
+                            gradient: LinearGradient(
+                              colors: Theme.of(context).brightness == Brightness.dark
+                                  ? const [AppColors.primary, AppColors.emerald]
+                                  : const [AppColors.heroLightCta, Color(0xFF2F372B)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: AppRadius.brMd,
                           ),
-                          child: const Text(
+                          child: Text(
                             'KRICO',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.midnightObsidian
+                                  : Colors.white,
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 1.2,
@@ -409,7 +428,11 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
                 onTap: _closeDrawer,
                 child: AnimatedContainer(
                   duration: DurationTokens.medium,
-                  color: _drawerOpen ? AppColors.overlay : Colors.transparent,
+                  color: _drawerOpen
+                      ? (Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.overlay
+                          : AppColors.lightOverlay)
+                      : Colors.transparent,
                 ),
               ),
             AnimatedPositioned(
@@ -488,10 +511,14 @@ class _PremiumShellState extends ConsumerState<PremiumShell> {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: isDark ? AppColors.primary : AppColors.lightAccentVolt,
                 borderRadius: AppRadius.brLg,
               ),
-              child: const Icon(AppIcons.sports, size: 20, color: Colors.white),
+              child: Icon(
+                AppIcons.sports,
+                size: 20,
+                color: isDark ? Colors.black : Colors.white,
+              ),
             ),
             const SizedBox(width: SpacingScale.s10),
             Text(

@@ -28,7 +28,7 @@ class VenueDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: isDark ? AppColors.background : AppColors.lightBackground,
       body: venueAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => Center(child: CircularProgressIndicator(color: isDark ? AppColors.primary : AppColors.lightPrimary)),
         error: (e, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -41,7 +41,7 @@ class VenueDetailScreen extends ConsumerWidget {
                 onTap: () => ref.invalidate(venueProvider(venueId)),
                 child: Text(
                   'Retry',
-                  style: AppTextStyles.button.copyWith(color: AppColors.primary),
+                  style: AppTextStyles.button.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary),
                 ),
               ),
             ],
@@ -68,10 +68,8 @@ class _VenueDetailContent extends ConsumerWidget {
     final todayKey = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final bookedToday = ref.watch(venueBookedSlotsProvider((venueId: venue.venueId, dateKey: todayKey)));
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.background : AppColors.lightBackground,
-      body: CustomScrollView(
-        slivers: [
+    return CustomScrollView(
+      slivers: [
           if (context.isPhone)
             PageHero(title: venue.name, showPhoneHeader: true)
           else
@@ -196,16 +194,15 @@ class _VenueDetailContent extends ConsumerWidget {
             ),
           ),
         ],
-      ),
     );
   }
 
   Widget _buildInfoChipsRow(BuildContext context, bool isDark) {
+    final primaryColor = isDark ? AppColors.primary : AppColors.lightPrimary;
     final chips = <Widget>[
-      _InfoChip(icon: Icons.star_rounded, label: venue.rating.toStringAsFixed(1), color: AppColors.gold),
-      const SizedBox(width: SpacingScale.s8),
-      _InfoChip(icon: Icons.location_on_rounded, label: venue.city ?? 'N/A', color: AppColors.primary),
-      const SizedBox(width: SpacingScale.s8),
+      if (venue.rating > 0)
+        _InfoChip(icon: Icons.star_rounded, label: venue.rating.toStringAsFixed(1), color: AppColors.gold),
+      _InfoChip(icon: Icons.location_on_rounded, label: venue.city ?? 'N/A', color: primaryColor),
       _InfoChip(
         icon: Icons.people_rounded,
         label: venue.capacity != null ? '${venue.capacity} cap' : 'N/A',
@@ -213,14 +210,17 @@ class _VenueDetailContent extends ConsumerWidget {
       ),
     ];
     if (venue.pricePerHour != null) {
-      chips.add(const SizedBox(width: SpacingScale.s8));
       chips.add(_InfoChip(
         icon: Icons.currency_rupee_rounded,
         label: '₹${venue.pricePerHour!.toStringAsFixed(0)}/hr',
         color: AppColors.success,
       ));
     }
-    return Row(children: chips).animate().fadeIn(delay: 100.ms);
+    return Wrap(
+      spacing: SpacingScale.s8,
+      runSpacing: SpacingScale.s6,
+      children: chips,
+    ).animate().fadeIn(delay: 100.ms);
   }
 
   Widget _buildAmenitiesGrid(BuildContext context, bool isDark) {
@@ -261,60 +261,72 @@ class _VenueDetailContent extends ConsumerWidget {
     final textColor = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final terColor = isDark ? AppColors.textTertiary : AppColors.lightTextTertiary;
     final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
-    return Container(
-      margin: const EdgeInsets.only(bottom: SpacingScale.s8),
-      padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.card : AppColors.lightCard,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SpacingScale.s8),
+      child: InkWell(
+        onTap: available
+            ? () => context.push(AppRoutes.venueBooking.replaceFirst(':id', venue.venueId))
+            : null,
         borderRadius: AppRadius.brXl2,
-        border: Border.all(
-          color: available
-              ? AppColors.success.withValues(alpha: 0.25)
-              : borderColor.withValues(alpha: 0.5),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: (available ? AppColors.success : terColor).withValues(alpha: 0.1),
-              borderRadius: AppRadius.brMd,
-            ),
-            child: Icon(
-              available ? Icons.access_time_rounded : Icons.block_rounded,
-              size: 18,
-              color: available ? AppColors.success : terColor,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s12),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.card : AppColors.lightCard,
+            borderRadius: AppRadius.brXl2,
+            border: Border.all(
+              color: available
+                  ? AppColors.success.withValues(alpha: 0.25)
+                  : borderColor.withValues(alpha: 0.5),
+              width: 0.5,
             ),
           ),
-          const SizedBox(width: SpacingScale.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(slot.label, style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500, color: textColor)),
-                const SizedBox(height: SpacingScale.s2),
-                Text('₹${slot.price}/hr', style: AppTextStyles.caption.copyWith(color: AppColors.primary)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s10, vertical: SpacingScale.s4),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.12),
-              borderRadius: AppRadius.brSm,
-            ),
-            child: Text(
-              statusLabel,
-              style: AppTextStyles.labelSm.copyWith(
-                color: statusColor,
-                fontWeight: FontWeight.w600,
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: (available ? AppColors.success : terColor).withValues(alpha: 0.1),
+                  borderRadius: AppRadius.brMd,
+                ),
+                child: Icon(
+                  available ? Icons.access_time_rounded : Icons.block_rounded,
+                  size: 18,
+                  color: available ? AppColors.success : terColor,
+                ),
               ),
-            ),
+              const SizedBox(width: SpacingScale.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(slot.label, style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500, color: textColor)),
+                    const SizedBox(height: SpacingScale.s2),
+                    Text('₹${slot.price}/hr', style: AppTextStyles.caption.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s10, vertical: SpacingScale.s4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: AppRadius.brSm,
+                ),
+                child: Text(
+                  statusLabel,
+                  style: AppTextStyles.labelSm.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (available) ...[
+                const SizedBox(width: SpacingScale.s6),
+                Icon(Icons.chevron_right_rounded, size: 18, color: textColor.withValues(alpha: 0.5)),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     ).animate().fadeIn(delay: Duration(milliseconds: 400 + index * 80)).slideY(begin: 0.1, end: 0);
   }

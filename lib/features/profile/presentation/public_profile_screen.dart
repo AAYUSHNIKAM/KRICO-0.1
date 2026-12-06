@@ -274,7 +274,7 @@ class _ProfileHeader extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CoverGradient(),
+          _CoverGradient(role: user.role),
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -307,8 +307,9 @@ class _ProfileHeader extends ConsumerWidget {
                                   ),
                                   if (isVerified) ...[
                                     const SizedBox(width: SpacingScale.s6),
-                                    const Icon(Icons.verified_rounded,
-                                        size: 18, color: AppColors.primary),
+                                    Icon(Icons.verified_rounded,
+                                        size: 18,
+                                        color: isDark ? AppColors.primary : AppColors.lightPrimary),
                                   ],
                                 ],
                               ),
@@ -546,7 +547,7 @@ class _ProfileHeader extends ConsumerWidget {
       case UserRole.admin:
         return AppColors.gold;
       case UserRole.parent:
-        return AppColors.primary;
+        return isDark ? AppColors.primary : AppColors.lightPrimary;
     }
   }
 
@@ -597,22 +598,24 @@ class _ProfileHeader extends ConsumerWidget {
     required bool isPrimary,
     required VoidCallback onTap,
   }) {
+    final ctaBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+    final ctaFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         height: 44,
         decoration: BoxDecoration(
-          gradient: isPrimary
-              ? const LinearGradient(colors: [AppColors.primary, AppColors.primaryLight])
-              : null,
-          color: isPrimary ? null : (isDark ? AppColors.surfaceElevated : AppColors.lightSurfaceSecondary),
+          color: isPrimary
+              ? ctaBg
+              : (isDark ? AppColors.surfaceElevated : AppColors.lightSurfaceSecondary),
           borderRadius: AppRadius.brXl2,
-          border: isPrimary ? null : Border.all(
-              color: isDark ? AppColors.border : AppColors.lightBorder, width: 1),
+          border: isPrimary
+              ? null
+              : Border.all(color: isDark ? AppColors.border : AppColors.lightBorder, width: 1),
           boxShadow: isPrimary
               ? [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.25),
+                    color: ctaBg.withValues(alpha: 0.25),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -623,12 +626,12 @@ class _ProfileHeader extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 18,
-                color: isPrimary ? Colors.white : (isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                color: isPrimary ? ctaFg : (isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
             const SizedBox(width: SpacingScale.s6),
             Text(
               label,
               style: AppTextStyles.button.copyWith(
-                color: isPrimary ? Colors.white : (isDark ? AppColors.textPrimary : AppColors.lightTextPrimary),
+                color: isPrimary ? ctaFg : (isDark ? AppColors.textPrimary : AppColors.lightTextPrimary),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -822,6 +825,24 @@ class _PeopleSheet extends ConsumerWidget {
 }
 
 class _CoverGradient extends StatelessWidget {
+  const _CoverGradient({required this.role});
+  final UserRole role;
+
+  String get _badgeLabel {
+    switch (role) {
+      case UserRole.coach:
+        return 'COACH PROFILE';
+      case UserRole.academy:
+        return 'ACADEMY PROFILE';
+      case UserRole.parent:
+        return 'PARENT PROFILE';
+      case UserRole.admin:
+        return 'ADMIN PROFILE';
+      case UserRole.player:
+        return 'ATHLETE PROFILE';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -868,9 +889,9 @@ class _CoverGradient extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Text(
-                'ATHLETE PROFILE',
-                style: TextStyle(
+              Text(
+                _badgeLabel,
+                style: const TextStyle(
                   color: Color(0xFF00E5FF),
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
@@ -1626,8 +1647,14 @@ class _PostsSection extends ConsumerWidget {
   Widget _slidingPostCard(BuildContext context, Map<String, dynamic> post) {
     final content = post['content'] as String? ?? '';
     final mediaUrl = post['mediaUrl'] as String?;
-    final likes = (post['likes'] as num?)?.toInt() ?? 0;
-    final commentsCount = (post['comments'] as List?)?.length ?? 0;
+    final likes = (post['likesCount'] as num?)?.toInt() ??
+        (post['likes'] is List
+            ? (post['likes'] as List).length
+            : (post['likes'] as num?)?.toInt() ?? 0);
+    final commentsCount = (post['commentsCount'] as num?)?.toInt() ??
+        (post['comments'] is List
+            ? (post['comments'] as List).length
+            : (post['comments'] as num?)?.toInt() ?? 0);
     final createdAt = (post['createdAt'] as Timestamp?)?.toDate();
     final timeStr = createdAt != null ? _formatTime(createdAt) : '';
 

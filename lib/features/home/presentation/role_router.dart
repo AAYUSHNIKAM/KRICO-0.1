@@ -24,11 +24,16 @@ class RoleRouter extends ConsumerWidget {
         final profileAsync = ref.watch(userProfileProvider(firebaseUser.uid));
         return profileAsync.when(
           data: (userModel) {
-            if (userModel == null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (userModel == null || !userModel.isActive) {
+              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                await ref.read(authServiceProvider).signOut();
                 if (context.mounted) context.go('/login');
               });
-              return const SizedBox.shrink();
+              return _ErrorScreen(
+                e: userModel == null
+                    ? 'Account profile missing. Returning to login...'
+                    : 'This account has been deactivated. Please contact support.',
+              );
             }
             return _buildShell(userModel);
           },
@@ -92,16 +97,18 @@ class _SplashLoadingState extends State<_SplashLoading>
                 height: 72,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.primaryHover],
+                    colors: isDark
+                        ? const [AppColors.primary, AppColors.primaryHover]
+                        : const [AppColors.heroLightCta, Color(0xFF2F372B)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: AppRadius.brXl2,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.sports_soccer_rounded,
                   size: 40,
-                  color: Colors.white,
+                  color: isDark ? AppColors.heroDarkCtaText : Colors.white,
                 ),
               ),
               const SizedBox(height: SpacingScale.s20),
@@ -111,7 +118,7 @@ class _SplashLoadingState extends State<_SplashLoading>
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    isDark ? AppColors.primary : AppColors.primary,
+                    isDark ? AppColors.primary : AppColors.lightPrimary,
                   ),
                 ),
               ),
@@ -223,7 +230,9 @@ class _ErrorScreenState extends State<_ErrorScreen>
                       ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [AppColors.primary, AppColors.primaryHover],
+                          colors: isDark
+                              ? const [AppColors.primary, AppColors.primaryHover]
+                              : const [AppColors.heroLightCta, Color(0xFF2F372B)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -232,7 +241,7 @@ class _ErrorScreenState extends State<_ErrorScreen>
                       child: Text(
                         'Back to Login',
                         style: AppTextStyles.button.copyWith(
-                          color: Colors.white,
+                          color: isDark ? AppColors.heroDarkCtaText : Colors.white,
                         ),
                       ),
                     ),

@@ -95,10 +95,17 @@ class PlayerService {
   /// before linking existed still surface in the students list.
   Stream<List<Map<String, dynamic>>> getCoachPlayers(String coachId) {
     return Stream<List<Map<String, dynamic>>>.multi((controller) {
-      final players = <String, Map<String, dynamic>>{};
+      final linkedPlayers = <String, Map<String, dynamic>>{};
+      final legacyPlayers = <String, Map<String, dynamic>>{};
+      final sessionPlayers = <String, Map<String, dynamic>>{};
 
       void emit() {
-        final list = players.values.toList()
+        final merged = <String, Map<String, dynamic>>{
+          ...sessionPlayers,
+          ...legacyPlayers,
+          ...linkedPlayers,
+        };
+        final list = merged.values.toList()
           ..sort((a, b) => (a['name'] as String? ?? '')
               .toLowerCase()
               .compareTo((b['name'] as String? ?? '').toLowerCase()));
@@ -110,8 +117,10 @@ class PlayerService {
           .where('coachIds', arrayContains: coachId)
           .snapshots()
           .listen((snap) {
+        linkedPlayers.clear();
         for (final doc in snap.docs) {
-          players[doc.id] = {...doc.data(), 'playerId': doc.id};
+          if (doc.id == coachId) continue;
+          linkedPlayers[doc.id] = {...doc.data(), 'playerId': doc.id};
         }
         emit();
       }, onError: controller.addError);
@@ -121,8 +130,10 @@ class PlayerService {
           .where('coachId', isEqualTo: coachId)
           .snapshots()
           .listen((snap) {
+        legacyPlayers.clear();
         for (final doc in snap.docs) {
-          players[doc.id] = {...doc.data(), 'playerId': doc.id};
+          if (doc.id == coachId) continue;
+          legacyPlayers[doc.id] = {...doc.data(), 'playerId': doc.id};
         }
         emit();
       }, onError: controller.addError);
@@ -134,10 +145,19 @@ class PlayerService {
           .listen((snap) async {
         final playerIds = <String>{};
         for (final doc in snap.docs) {
-          if (doc.data()['status'] == 'cancelled') continue;
+          final status = (doc.data()['status'] as String? ?? '').toLowerCase();
+          if (status == 'cancelled' ||
+              status == 'cancelled_by_coach' ||
+              status == 'cancelled_by_player' ||
+              status == 'rejected') {
+            continue;
+          }
           final pid = doc.data()['playerId'] as String?;
-          if (pid != null && pid.trim().isNotEmpty) playerIds.add(pid.trim());
+          if (pid != null && pid.trim().isNotEmpty && pid.trim() != coachId) {
+            playerIds.add(pid.trim());
+          }
         }
+        sessionPlayers.clear();
         if (playerIds.isEmpty) {
           emit();
           return;
@@ -151,7 +171,7 @@ class PlayerService {
                 .where(FieldPath.documentId, whereIn: ids.sublist(i, end))
                 .get();
             for (final doc in fetched.docs) {
-              players[doc.id] = {...doc.data(), 'playerId': doc.id};
+              sessionPlayers[doc.id] = {...doc.data(), 'playerId': doc.id};
             }
           } catch (_) {
             // Ignore transient fetch failures; linked players still emit.

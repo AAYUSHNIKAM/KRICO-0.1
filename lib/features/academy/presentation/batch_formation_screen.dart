@@ -135,6 +135,17 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
       );
       return;
     }
+    final startMins = _startTime.hour * 60 + _startTime.minute;
+    final endMins = _endTime.hour * 60 + _endTime.minute;
+    if (endMins <= startMins) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('End time must be after start time.'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isSaving = true);
     try {
@@ -151,8 +162,10 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
         'name': name,
         'sport': _selectedSport,
         'ageGroup': 'All Ages',
+        'capacity': _capacity,
         'maxStudents': _capacity,
         'currentStudents': playerIds.length,
+        'enrolled': playerIds.length,
         'coachId': _selectedCoachId,
         'coachName': _selectedCoachName,
         'playerIds': playerIds,
@@ -174,6 +187,13 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
 
       // Synchronize student records in batches/$batchId/students subcollection
       final batchStudents = batchDoc.collection('students');
+      final existingStudentsSnap = await batchStudents.get();
+      final selectedIds = playerIds.toSet();
+      for (final existingDoc in existingStudentsSnap.docs) {
+        if (!selectedIds.contains(existingDoc.id)) {
+          await existingDoc.reference.delete();
+        }
+      }
       for (final p in _selectedPlayers) {
         final pid = p['id'] as String;
         await batchStudents.doc(pid).set({
@@ -182,6 +202,7 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
           'name': p['name'],
           'avatarUrl': p['avatar'] ?? '',
           'sport': _selectedSport,
+          'status': 'active',
           'enrolledAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
@@ -192,7 +213,7 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
           await ref.read(notificationServiceProvider).createNotification(
             userId: _selectedCoachId!,
             title: 'New Academy Batch Assigned! \u26be',
-            body: 'You have been assigned to lead "$name" ($_selectedSport) at ${_scheduleSummary}.',
+            body: 'You have been assigned to lead "$name" ($_selectedSport) at $_scheduleSummary.',
             type: 'batch',
             refId: batchId,
           );
@@ -204,8 +225,8 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
         try {
           await ref.read(notificationServiceProvider).createNotification(
             userId: pid,
-            title: 'Enrolled in $name! \U0001f3c6',
-            body: 'Your academy enrolled you into $_selectedSport batch training on ${_scheduleSummary}.',
+            title: 'Enrolled in $name! \u{1f3c6}',
+            body: 'Your academy enrolled you into $_selectedSport batch training on $_scheduleSummary.',
             type: 'batch',
             refId: batchId,
           );
@@ -517,9 +538,32 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
                 _buildSectionHeader('4. Select & Add Students', Icons.person_add_alt_1_rounded, const Color(0xFF00F59B), isDark),
                 const SizedBox(height: 4),
                 Text(
-                  'Search athletes from registry and enroll them into this batch (${_selectedPlayers.length} of $_capacity capacity filled - not required to fill full capacity). Tap athlete to view profile.',
+                  'Search athletes from registry and enroll them into this batch (${_selectedPlayers.length} of $_capacity capacity filled). Tap athlete to view profile.',
                   style: AppTextStyles.caption.copyWith(color: textSecondary),
                 ),
+                if (_selectedPlayers.length > _capacity) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.warning.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, size: 16, color: AppColors.warning),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Selected athletes (${_selectedPlayers.length}) exceed batch capacity ($_capacity). Increase capacity or remove excess athletes.',
+                            style: const TextStyle(fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: SpacingScale.s10),
                 _buildPlayerSearchAndEnroll(isDark, cardBg, textPrimary, textSecondary),
                 const SizedBox(height: SpacingScale.s16),
@@ -544,13 +588,13 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
                             onTap: () => context.push('/profile/${p['id']}'),
                             leading: CircleAvatar(
                               radius: 18,
-                              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                              backgroundColor: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.15),
                               backgroundImage: (p['avatar'] != null && (p['avatar'] as String).isNotEmpty)
                                   ? NetworkImage(p['avatar'] as String)
                                   : null,
                               child: (p['avatar'] == null || (p['avatar'] as String).isEmpty)
                                   ? Text((p['name'] as String).isNotEmpty ? (p['name'] as String)[0].toUpperCase() : 'A',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary))
+                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: isDark ? AppColors.primary : AppColors.lightPrimary))
                                   : null,
                             ),
                             title: Text(p['name'] as String, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 14)),
@@ -752,14 +796,14 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _saveBatch,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFCCFF00),
-                      foregroundColor: Colors.black,
+                      backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                      foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
                       elevation: 0,
                     ),
                     child: _isSaving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                        ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText))
                         : Text(
                             widget.existingBatch == null ? 'Complete Batch Creation & Notify' : 'Save Batch Updates',
                             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 0.3),
@@ -840,45 +884,49 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
             borderRadius: AppRadius.brXl2,
             border: Border.all(color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08)),
           ),
-          child: Column(
-            children: [
-              RadioListTile<String?>(
-                value: null,
-                groupValue: _selectedCoachId,
-                title: Text('Assign Later (No Coach Selected)', style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
-                onChanged: (val) => setState(() {
-                  _selectedCoachId = null;
+          child: RadioGroup<String?>(
+            groupValue: _selectedCoachId,
+            onChanged: (val) {
+              setState(() {
+                _selectedCoachId = val;
+                if (val == null) {
                   _selectedCoachName = null;
-                }),
-              ),
-              for (final coach in matchingCoaches)
+                } else {
+                  final match = matchingCoaches.where((c) => c.coachId == val).firstOrNull;
+                  _selectedCoachName = match?.name;
+                }
+              });
+            },
+            child: Column(
+              children: [
                 RadioListTile<String?>(
-                  value: coach.coachId,
-                  groupValue: _selectedCoachId,
-                  secondary: CircleAvatar(
-                    radius: 18,
-                    backgroundImage: coach.photoUrl != null && coach.photoUrl!.isNotEmpty ? NetworkImage(coach.photoUrl!) : null,
-                    child: coach.photoUrl == null ? Text(coach.name.isNotEmpty ? coach.name[0].toUpperCase() : 'C') : null,
-                  ),
-                  title: Row(
-                    children: [
-                      Text(coach.name, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 14)),
-                      if (coach.isVerified) ...[
-                        const SizedBox(width: 4),
-                        const Icon(Icons.verified, size: 14, color: AppColors.primary),
-                      ],
-                    ],
-                  ),
-                  subtitle: Text(
-                    '${coach.specialization ?? _selectedSport} \u2022 ${coach.experience} yrs exp',
-                    style: TextStyle(color: textSecondary, fontSize: 12),
-                  ),
-                  onChanged: (val) => setState(() {
-                    _selectedCoachId = val;
-                    _selectedCoachName = coach.name;
-                  }),
+                  value: null,
+                  title: Text('Assign Later (No Coach Selected)', style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
-            ],
+                for (final coach in matchingCoaches)
+                  RadioListTile<String?>(
+                    value: coach.coachId,
+                    secondary: CircleAvatar(
+                      radius: 18,
+                      backgroundImage: coach.photoUrl != null && coach.photoUrl!.isNotEmpty ? NetworkImage(coach.photoUrl!) : null,
+                      child: coach.photoUrl == null ? Text(coach.name.isNotEmpty ? coach.name[0].toUpperCase() : 'C') : null,
+                    ),
+                    title: Row(
+                      children: [
+                        Text(coach.name, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 14)),
+                        if (coach.isVerified) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified, size: 14, color: AppColors.primary),
+                        ],
+                      ],
+                    ),
+                    subtitle: Text(
+                      '${coach.specialization ?? _selectedSport} \u2022 ${coach.experience} yrs exp',
+                      style: TextStyle(color: textSecondary, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -905,7 +953,7 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
 
         // Search Results List (Stream from players collection)
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('players').limit(20).snapshots(),
+          stream: FirebaseFirestore.instance.collection('players').limit(50).snapshots(),
           builder: (ctx, snap) {
             if (!snap.hasData) return const SizedBox.shrink();
 
@@ -916,7 +964,7 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
               if (alreadySelected) return false;
               if (_playerSearchQuery.isEmpty) return true;
               return name.contains(_playerSearchQuery);
-            }).take(4).toList();
+            }).take(10).toList();
 
             if (results.isEmpty) {
               return Padding(
@@ -968,14 +1016,16 @@ class _BatchFormationScreenState extends ConsumerState<BatchFormationScreen> {
                         });
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00F59B),
-                        foregroundColor: Colors.black,
+                        backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                        foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         elevation: 0,
                       ),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add in Batch', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                      icon: const Icon(Icons.add, size: 15),
+                      label: const Text('Add', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                     ),
                   );
                 }).toList(),

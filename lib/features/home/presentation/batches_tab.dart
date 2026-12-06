@@ -84,8 +84,8 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
       name: data['name'] as String? ?? '',
       sport: data['sport'] as String? ?? 'General',
       ageGroup: data['ageGroup'] as String? ?? 'All Ages',
-      maxStudents: (data['maxStudents'] ?? data['capacity'] as num?)?.toInt() ?? 15,
-      currentStudents: (data['currentStudents'] as num?)?.toInt() ?? 0,
+      maxStudents: ((data['maxStudents'] ?? data['capacity']) as num?)?.toInt() ?? 15,
+      currentStudents: ((data['currentStudents'] ?? data['enrolled']) as num?)?.toInt() ?? 0,
       coachId: data['coachId'] as String?,
       coachName: data['coachName'] as String?,
       playerIds: (data['playerIds'] as List<dynamic>?)?.cast<String>() ?? <String>[],
@@ -118,7 +118,7 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
     }
     final batchName = data['name'] as String? ?? 'Batch';
     final sport = data['sport'] as String? ?? 'General';
-    final capacity = (data['capacity'] as num?)?.toInt() ?? 10;
+    final capacity = ((data['capacity'] ?? data['maxStudents']) as num?)?.toInt() ?? 10;
     final monthlyFee = (data['monthlyFee'] as num?)?.toDouble() ??
         (data['fee'] as num?)?.toDouble() ??
         2500.0;
@@ -293,18 +293,27 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
                   return bTime.compareTo(aTime);
                 });
               if (docs.isEmpty && !_showForm) {
-                return const SliverFillRemaining(
+                return SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.group_outlined, size: 64, color: Color(0xFF00E5FF)),
-                        SizedBox(height: 16),
-                        Text('No Squad Batches Active', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                        SizedBox(height: 8),
-                        Text('Create your first training batch to start enrolling athletes',
-                            style: TextStyle(color: Colors.white60, fontSize: 13)),
+                        Icon(
+                          Icons.group_outlined,
+                          size: 64,
+                          color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No Squad Batches Active',
+                          style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Create your first training batch to start enrolling athletes',
+                          style: TextStyle(color: textSecondary, fontSize: 13),
+                        ),
                       ],
                     ),
                   ),
@@ -318,8 +327,8 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
                     data['batchId'] = (data['batchId'] as String?)?.isNotEmpty == true ? data['batchId'] : docs[index].id;
                     final name = data['name'] as String? ?? 'Unnamed Batch';
                     final sport = data['sport'] as String? ?? 'General';
-                    final capacity = (data['capacity'] as num?)?.toInt() ?? 0;
-                    final enrolled = (data['enrolled'] as num?)?.toInt() ?? 0;
+                    final capacity = ((data['capacity'] ?? data['maxStudents']) as num?)?.toInt() ?? 0;
+                    final enrolled = ((data['enrolled'] ?? data['currentStudents']) as num?)?.toInt() ?? 0;
                     final schedule = data['schedule'] as String? ?? 'Flexible';
                     final fillPercent = capacity > 0 ? enrolled / capacity : 0.0;
                     final isFull = fillPercent >= 1.0;
@@ -344,11 +353,19 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                  color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.25)),
+                                  border: Border.all(
+                                    color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                                        .withValues(alpha: 0.25),
+                                  ),
                                 ),
-                                child: const Icon(Icons.group_rounded, color: Color(0xFF00E5FF), size: 22),
+                                child: Icon(
+                                  Icons.group_rounded,
+                                  color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                                  size: 22,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -376,16 +393,21 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
                                           decoration: BoxDecoration(
                                             color: isFull
                                                 ? AppColors.danger.withValues(alpha: 0.12)
-                                                : const Color(0xFFCCFF00).withValues(alpha: 0.12),
+                                                : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                                                    .withValues(alpha: 0.12),
                                             borderRadius: BorderRadius.circular(8),
                                             border: Border.all(
-                                              color: isFull ? AppColors.danger : const Color(0xFFCCFF00),
+                                              color: isFull
+                                                  ? AppColors.danger
+                                                  : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary),
                                             ),
                                           ),
                                           child: Text(
                                             '$enrolled / $capacity Athletes',
                                             style: TextStyle(
-                                              color: isFull ? AppColors.danger : const Color(0xFFCCFF00),
+                                              color: isFull
+                                                  ? AppColors.danger
+                                                  : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary),
                                               fontSize: 10.5,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -416,73 +438,83 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
                               minHeight: 6,
                               backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08),
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                isFull ? AppColors.danger : const Color(0xFFCCFF00),
+                                isFull
+                                    ? AppColors.danger
+                                    : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary),
                               ),
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
+                          Builder(builder: (context) {
+                            final actionAccent = isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary;
+                            final waitlistAccent = isDark ? Colors.amber : AppColors.warning;
+                            return Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                Text(
                                   '${(fillPercent * 100).toInt()}% Occupancy',
                                   style: TextStyle(
-                                    color: isDark ? Colors.white54 : Colors.black45,
+                                    color: isDark ? Colors.white54 : Colors.black54,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              if (isFull)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ElevatedButton.icon(
-                                    icon: const Icon(Icons.how_to_reg_rounded, size: 14),
-                                    label: const Text('Waitlist', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.amber.withValues(alpha: 0.15),
-                                      foregroundColor: Colors.amber,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        side: BorderSide(color: Colors.amber.withValues(alpha: 0.4)),
+                                Wrap(
+                                  spacing: 4,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (isFull)
+                                      ElevatedButton.icon(
+                                        icon: const Icon(Icons.how_to_reg_rounded, size: 14),
+                                        label: const Text('Waitlist', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: waitlistAccent.withValues(alpha: 0.14),
+                                          foregroundColor: waitlistAccent,
+                                          elevation: 0,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(8),
+                                            side: BorderSide(color: waitlistAccent.withValues(alpha: 0.4)),
+                                          ),
+                                        ),
+                                        onPressed: () => _showWaitlistDialog(context, data),
                                       ),
+                                    ElevatedButton.icon(
+                                      icon: const Icon(Icons.people_alt_rounded, size: 14),
+                                      label: const Text('Roster & Attendance', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: actionAccent.withValues(alpha: 0.14),
+                                        foregroundColor: actionAccent,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(8),
+                                          side: BorderSide(color: actionAccent.withValues(alpha: 0.4)),
+                                        ),
+                                      ),
+                                      onPressed: () => _showBatchRosterSheet(context, data),
                                     ),
-                                    onPressed: () => _showWaitlistDialog(context, data),
-                                  ),
+                                    IconButton(
+                                      icon: Icon(Icons.edit_rounded, size: 18, color: actionAccent),
+                                      onPressed: () => _editBatch(data),
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Edit Batch',
+                                    ),
+                                    IconButton(
+                                      icon: Icon(Icons.archive_rounded, size: 18, color: waitlistAccent),
+                                      onPressed: () => _confirmDeleteBatch(context, data['batchId'] as String? ?? ''),
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: 'Archive Batch',
+                                    ),
+                                  ],
                                 ),
-                              ElevatedButton.icon(
-                                icon: const Icon(Icons.people_alt_rounded, size: 14),
-                                label: const Text('Roster & Attendance', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                                  foregroundColor: const Color(0xFF00E5FF),
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    side: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.4)),
-                                  ),
-                                ),
-                                onPressed: () => _showBatchRosterSheet(context, data),
-                              ),
-                              const SizedBox(width: 4),
-                              IconButton(
-                                icon: const Icon(Icons.edit_rounded, size: 18, color: Color(0xFF00E5FF)),
-                                onPressed: () => _editBatch(data),
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Edit Batch',
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.archive_rounded, size: 18, color: Color(0xFFFFB300)),
-                                onPressed: () => _confirmDeleteBatch(context, data['batchId'] as String? ?? ''),
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Archive Batch',
-                              ),
-                            ],
-                          ),
+                              ],
+                            );
+                          }),
                         ],
                       ),
                     ).animate().fadeIn(delay: (index * 45).ms).slideY(begin: 0.05, end: 0);
@@ -549,54 +581,66 @@ class _BatchesTabState extends ConsumerState<BatchesTab> {
           'Join Waitlist - $batchName',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: isDark ? Colors.white : Colors.black87),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'This squad batch is currently at full capacity. Register on the waitlist to receive priority notification when a spot opens up.',
-              style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: nameCtrl,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-              decoration: const InputDecoration(
-                labelText: 'Athlete / Parent Name *',
-                prefixIcon: Icon(Icons.person_rounded),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'This squad batch is currently at full capacity. Register on the waitlist to receive priority notification when a spot opens up.',
+                style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: phoneCtrl,
-              keyboardType: TextInputType.phone,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-              decoration: const InputDecoration(
-                labelText: 'Contact Phone Number *',
-                prefixIcon: Icon(Icons.phone_rounded),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+                decoration: const InputDecoration(
+                  labelText: 'Athlete / Parent Name *',
+                  prefixIcon: Icon(Icons.person_rounded),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: notesCtrl,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-              decoration: const InputDecoration(
-                labelText: 'Notes / Target Days (Optional)',
-                prefixIcon: Icon(Icons.notes_rounded),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+                decoration: const InputDecoration(
+                  labelText: 'Contact Phone Number *',
+                  prefixIcon: Icon(Icons.phone_rounded),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: notesCtrl,
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+                decoration: const InputDecoration(
+                  labelText: 'Notes / Target Days (Optional)',
+                  prefixIcon: Icon(Icons.notes_rounded),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
+              backgroundColor: AppColors.warning,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) return;
+              if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter both athlete/parent name and phone number.'),
+                      backgroundColor: AppColors.danger,
+                    ),
+                  );
+                }
+                return;
+              }
               try {
                 await FirebaseFirestore.instance
                     .collection('academies')
@@ -1054,12 +1098,22 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00E5FF),
-                  foregroundColor: Colors.black,
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty) return;
+                  if (nameCtrl.text.trim().isEmpty) {
+                    if (mounted && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please enter an athlete name.'),
+                          backgroundColor: AppColors.danger,
+                        ),
+                      );
+                    }
+                    return;
+                  }
                   try {
                     await ref.read(academyServiceProvider).enrollStudentInBatch(
                       batchId: widget.batchId,
@@ -1132,6 +1186,7 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
         batchId: widget.batchId,
         dateKey: _dateKey,
         attendance: _attendanceState,
+        lateRecords: _lateState,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1154,6 +1209,7 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = isDark ? Colors.white : Colors.black87;
     final textSecondary = isDark ? Colors.white60 : Colors.black54;
+    final accentColor = isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -1177,17 +1233,18 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.batchName, style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text(widget.batchName, style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
                       Text('${widget.sport} \u2022 Max Capacity: ${widget.capacity}', style: TextStyle(color: textSecondary, fontSize: 12)),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 ElevatedButton.icon(
                   icon: const Icon(Icons.person_add_rounded, size: 16),
                   label: const Text('Enroll Athlete', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00E5FF),
-                    foregroundColor: Colors.black,
+                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                    foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () => _showEnrollStudentDialog(context),
@@ -1197,9 +1254,9 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
           ),
           TabBar(
             controller: _tabController,
-            labelColor: const Color(0xFF00E5FF),
+            labelColor: accentColor,
             unselectedLabelColor: textSecondary,
-            indicatorColor: const Color(0xFF00E5FF),
+            indicatorColor: accentColor,
             tabs: const [
               Tab(icon: Icon(Icons.people_outline_rounded), text: 'Athletes Roster'),
               Tab(icon: Icon(Icons.checklist_rounded), text: 'Daily Attendance'),
@@ -1305,7 +1362,9 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
-                                  color: isReconciled ? AppColors.success : const Color(0xFF00E5FF),
+                                  color: isReconciled
+                                      ? AppColors.success
+                                      : (isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary),
                                 ),
                               ),
                             ),
@@ -1328,11 +1387,13 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
   }
 
   Widget _buildAttendanceTab(bool isDark, Color textPrimary, Color textSecondary) {
+    final accentColor = isDark ? const Color(0xFF00E5FF) : AppColors.lightPrimary;
+    final lateAccent = isDark ? Colors.amber : AppColors.warning;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: ref.watch(academyServiceProvider).getBatchStudents(widget.batchId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: Color(0xFF00E5FF)));
+          return Center(child: CircularProgressIndicator(color: accentColor));
         }
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) {
@@ -1356,20 +1417,22 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                   Text('Date: $_dateKey', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, fontSize: 13)),
                   const Spacer(),
                   Text('${_attendanceState.values.where((v) => v).length} / ${docs.length} Present',
-                      style: const TextStyle(color: Color(0xFF00E5FF), fontWeight: FontWeight.w700, fontSize: 12)),
+                      style: TextStyle(color: accentColor, fontWeight: FontWeight.w700, fontSize: 12)),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.done_all_rounded, size: 14),
                     label: const Text('Mark All Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF00E5FF),
-                      side: const BorderSide(color: Color(0xFF00E5FF)),
+                      foregroundColor: accentColor,
+                      side: BorderSide(color: accentColor),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1383,7 +1446,6 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                       });
                     },
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.clear_rounded, size: 14),
                     label: const Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
@@ -1399,6 +1461,7 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                       setState(() {
                         for (final doc in docs) {
                           _attendanceState[doc.id] = false;
+                          _lateState[doc.id] = false;
                         }
                       });
                     },
@@ -1422,7 +1485,7 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF141A26) : Colors.grey.shade100,
                       borderRadius: BorderRadius.circular(12),
-                      border: isLate ? Border.all(color: Colors.amber.withValues(alpha: 0.5)) : null,
+                      border: isLate ? Border.all(color: lateAccent.withValues(alpha: 0.5)) : null,
                     ),
                     child: Row(
                       children: [
@@ -1430,13 +1493,13 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                           child: CheckboxListTile(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                             value: isPresent,
-                            activeColor: const Color(0xFF00E5FF),
-                            checkColor: Colors.black,
+                            activeColor: accentColor,
+                            checkColor: isDark ? Colors.black : Colors.white,
                             title: Text(name, style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600, fontSize: 13.5)),
                             subtitle: Text(
                               isLate ? 'Late Arrival' : (isPresent ? 'Present' : 'Absent'),
                               style: TextStyle(
-                                color: isLate ? Colors.amber : (isPresent ? AppColors.success : AppColors.danger),
+                                color: isLate ? lateAccent : (isPresent ? AppColors.success : AppColors.danger),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1463,24 +1526,24 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                               decoration: BoxDecoration(
-                                color: isLate ? Colors.amber.withValues(alpha: 0.2) : (isDark ? Colors.white10 : Colors.black12),
+                                color: isLate ? lateAccent.withValues(alpha: 0.16) : (isDark ? Colors.white10 : Colors.black12),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isLate ? Colors.amber : Colors.transparent,
+                                  color: isLate ? lateAccent : Colors.transparent,
                                   width: 1,
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.schedule_rounded, size: 12, color: isLate ? Colors.amber : textSecondary),
+                                  Icon(Icons.schedule_rounded, size: 12, color: isLate ? lateAccent : textSecondary),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Late',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: isLate ? Colors.amber : textSecondary,
+                                      color: isLate ? lateAccent : textSecondary,
                                     ),
                                   ),
                                 ],
@@ -1500,13 +1563,13 @@ class _BatchRosterModalState extends ConsumerState<_BatchRosterModal> with Singl
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   icon: _isSavingAttendance
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                      ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText))
                       : const Icon(Icons.check_circle_rounded, size: 18),
                   label: Text(_isSavingAttendance ? 'Saving...' : 'Save Attendance Record',
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00E5FF),
-                    foregroundColor: Colors.black,
+                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                    foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

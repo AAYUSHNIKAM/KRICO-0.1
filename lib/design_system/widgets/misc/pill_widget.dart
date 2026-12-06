@@ -25,7 +25,7 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = color ?? AppColors.primary;
+    final accentColor = color ?? (isDark ? AppColors.primary : AppColors.lightPrimary);
     final bgColor = selected
         ? accentColor.withValues(alpha: 0.12)
         : (isDark ? AppColors.surfaceSecondary : AppColors.lightSurfaceSecondary);
@@ -87,7 +87,8 @@ class AppTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = color ?? AppColors.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accentColor = color ?? (isDark ? AppColors.primary : AppColors.lightPrimary);
 
     return GestureDetector(
       onTap: onTap,

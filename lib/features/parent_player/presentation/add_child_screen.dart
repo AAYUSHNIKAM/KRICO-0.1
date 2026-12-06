@@ -132,10 +132,10 @@ class _AddChildScreenState extends ConsumerState<AddChildScreen> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          const PageHero(
+          PageHero(
             title: 'Add a Child',
             subtitle: 'Add a new child or link an existing player account',
-            backgroundColor: AppColors.primary,
+            backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
             showPhoneHeader: true,
             phoneTitle: 'Add a Child',
           ),

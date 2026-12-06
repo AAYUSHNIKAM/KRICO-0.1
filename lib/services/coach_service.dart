@@ -74,14 +74,16 @@ class CoachService {
     await _firestore.collection('sessions').doc(sessionId).set({
       'sessionId': sessionId,
       'coachId': coachId,
-      'playerId': playerId ?? coachId,
+      'playerId': playerId ?? '',
       'title': title,
       'sport': sport,
       'description': description ?? '',
       'dateTime': Timestamp.fromDate(dateTime),
+      'durationMinutes': 60,
       'capacity': capacity,
       'venue': venue,
       'price': price,
+      'amount': price,
       'isOnline': isOnline,
       'status': 'scheduled',
       'createdAt': FieldValue.serverTimestamp(),
@@ -102,27 +104,39 @@ class CoachService {
         .snapshots();
   }
 
+  static const Set<String> _cancelledStatuses = {
+    'cancelled',
+    'cancelled_by_coach',
+    'cancelled_by_player',
+    'rejected',
+  };
+
   Future<Map<String, dynamic>> getCoachStats(String coachId) async {
     final sessionsSnap = await _firestore
         .collection('sessions')
         .where('coachId', isEqualTo: coachId)
         .get();
-    final totalSessions = sessionsSnap.docs.length;
+    final activeDocs = sessionsSnap.docs.where((d) {
+      final status = (d.data()['status'] as String? ?? '').toLowerCase();
+      return !_cancelledStatuses.contains(status);
+    }).toList();
 
-    final completedSessions = sessionsSnap.docs
+    final totalSessions = activeDocs.length;
+
+    final completedSessions = activeDocs
         .where((d) => (d.data()['status'] as String?) == 'completed')
         .length;
 
-    final uniqueStudents = sessionsSnap.docs
+    final uniqueStudents = activeDocs
         .map((d) => d.data()['playerId'] as String?)
-        .where((id) => id != null)
+        .where((id) => id != null && id.isNotEmpty && id != coachId)
         .toSet()
         .length;
 
     double totalEarnings = 0;
-    for (final doc in sessionsSnap.docs) {
+    for (final doc in activeDocs) {
       final d = doc.data();
-      totalEarnings += (d['price'] as num?)?.toDouble() ?? 0;
+      totalEarnings += ((d['amount'] ?? d['price']) as num?)?.toDouble() ?? 0;
     }
 
     return {
@@ -187,10 +201,11 @@ class CoachService {
     int monthlySessions = 0;
     for (final doc in snap.docs) {
       final d = doc.data();
+      final status = (d['status'] as String? ?? '').toLowerCase();
+      if (_cancelledStatuses.contains(status)) continue;
       final dateTime = (d['dateTime'] as Timestamp?)?.toDate();
-      if (dateTime != null && dateTime.isAfter(startOfMonth) || 
-          (dateTime != null && dateTime.isAtSameMomentAs(startOfMonth))) {
-        monthlyEarnings += (d['price'] as num?)?.toDouble() ?? 0;
+      if (dateTime != null && (dateTime.isAfter(startOfMonth) || dateTime.isAtSameMomentAs(startOfMonth))) {
+        monthlyEarnings += ((d['amount'] ?? d['price']) as num?)?.toDouble() ?? 0;
         monthlySessions++;
       }
     }
@@ -218,21 +233,62 @@ class CoachService {
 
   Future<void> respondToBooking(String sessionId, String newStatus) async {
     final sessionDoc = await _firestore.collection('sessions').doc(sessionId).get();
-    await _firestore.collection('sessions').doc(sessionId).update({
+    final updates = <String, dynamic>{
       'status': newStatus,
       'updatedAt': FieldValue.serverTimestamp(),
-    });
-    if (newStatus == 'confirmed' && sessionDoc.exists) {
-      final data = sessionDoc.data()!;
-      final playerId = data['playerId'] as String?;
-      final coachId = data['coachId'] as String?;
-      if (playerId != null && coachId != null) {
+    };
+    if (newStatus == 'rejected') {
+      updates['escrowStatus'] = 'refunded_to_player';
+    }
+    await _firestore.collection('sessions').doc(sessionId).update(updates);
+
+    if (!sessionDoc.exists) return;
+    final data = sessionDoc.data()!;
+    final playerId = data['playerId'] as String?;
+    final bookedBy = data['bookedBy'] as String?;
+    final coachId = data['coachId'] as String?;
+    final dateTime = (data['dateTime'] as Timestamp?)?.toDate();
+    final recipientId = (bookedBy != null && bookedBy.isNotEmpty) ? bookedBy : playerId;
+
+    if (newStatus == 'confirmed' && playerId != null && playerId.isNotEmpty && coachId != null) {
+      try {
         await _firestore.collection('players').doc(playerId).set({
           'coachId': coachId,
           'coachIds': FieldValue.arrayUnion([coachId]),
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-      }
+      } catch (_) {}
+    }
+
+    if (newStatus == 'rejected' && coachId != null && dateTime != null) {
+      final y = dateTime.year.toString().padLeft(4, '0');
+      final m = dateTime.month.toString().padLeft(2, '0');
+      final d = dateTime.day.toString().padLeft(2, '0');
+      final hh = dateTime.hour.toString().padLeft(2, '0');
+      final mm = dateTime.minute.toString().padLeft(2, '0');
+      final lockId = '${coachId}_$y$m${d}_$hh$mm';
+      try {
+        await _firestore.collection('session_slot_locks').doc(lockId).set({
+          'isActive': false,
+          'releasedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
+
+    if (recipientId != null && recipientId.isNotEmpty) {
+      try {
+        await _firestore.collection('notifications').add({
+          'userId': recipientId,
+          'title': newStatus == 'confirmed' ? 'Booking Confirmed!' : 'Booking Request Declined',
+          'body': newStatus == 'confirmed'
+              ? 'Your coach accepted the session request. Gate Pass & OTP are ready.'
+              : 'Your session request was declined. Any held amount is refunded.',
+          'type': 'booking',
+          'refId': sessionId,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
     }
   }
 

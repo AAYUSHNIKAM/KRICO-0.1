@@ -171,11 +171,19 @@ class CoachAcademyJobsScreen extends ConsumerWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                  color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.25)),
+                  border: Border.all(
+                    color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                        .withValues(alpha: 0.25),
+                  ),
                 ),
-                child: const Icon(Icons.sports_rounded, color: Color(0xFF00E5FF), size: 24),
+                child: Icon(
+                  Icons.sports_rounded,
+                  color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -205,14 +213,18 @@ class CoachAcademyJobsScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCCFF00).withValues(alpha: 0.12),
+                  color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCCFF00).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                        .withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Text(
                   salary,
-                  style: const TextStyle(
-                    color: Color(0xFFCCFF00),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                   ),
@@ -225,9 +237,13 @@ class CoachAcademyJobsScreen extends ConsumerWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
-              _buildJobTag(Icons.work_history_rounded, experience, const Color(0xFF00E5FF)),
+              _buildJobTag(
+                Icons.work_history_rounded,
+                experience,
+                isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+              ),
               if (perks.isNotEmpty)
-                _buildJobTag(Icons.card_giftcard_rounded, perks, const Color(0xFFFFB300)),
+                _buildJobTag(Icons.card_giftcard_rounded, perks, AppColors.warning),
             ],
           ),
           if (description.isNotEmpty) ...[
@@ -249,19 +265,19 @@ class CoachAcademyJobsScreen extends ConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: _statusColor(appStatus).withValues(alpha: 0.12),
+                    color: _statusColor(appStatus, isDark).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _statusColor(appStatus).withValues(alpha: 0.3)),
+                    border: Border.all(color: _statusColor(appStatus, isDark).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(_statusIcon(appStatus), size: 16, color: _statusColor(appStatus)),
+                      Icon(_statusIcon(appStatus), size: 16, color: _statusColor(appStatus, isDark)),
                       const SizedBox(width: 8),
                       Text(
                         appStatus != null ? _capitalize(appStatus).toUpperCase() : 'APPLICATION SUBMITTED',
                         style: TextStyle(
-                          color: _statusColor(appStatus),
+                          color: _statusColor(appStatus, isDark),
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.6,
@@ -281,20 +297,22 @@ class CoachAcademyJobsScreen extends ConsumerWidget {
     );
   }
 
-  Color _statusColor(String? status) {
+  Color _statusColor(String? status, bool isDark) {
+    final accentVolt = isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark;
     switch (status) {
       case 'applied':
-        return const Color(0xFF00E5FF);
+        return accentCyan;
       case 'under_review':
-        return const Color(0xFFFFB300);
+        return AppColors.warning;
       case 'interview_scheduled':
-        return const Color(0xFFCCFF00);
+        return accentVolt;
       case 'accepted':
-        return const Color(0xFFCCFF00);
+        return accentVolt;
       case 'rejected':
         return AppColors.danger;
       default:
-        return Colors.white60;
+        return isDark ? Colors.white60 : AppColors.lightTextSecondary;
     }
   }
 

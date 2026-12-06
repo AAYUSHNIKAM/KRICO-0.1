@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -60,10 +61,20 @@ class _PerformanceContent extends StatelessWidget {
     final secColor = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
 
     final hasData = metrics.isNotEmpty;
-    final avgMetric = hasData
-        ? metrics.fold(0.0, (sum, m) => sum + ((m['value'] as num?)?.toDouble() ?? 0)) / metrics.length
+    final primaryMetric = hasData ? (metrics.last['metric'] as String? ?? 'Score') : 'Score';
+    final unit = hasData ? (metrics.last['unit'] as String? ?? 'pts') : 'pts';
+    final sameTypeMetrics = hasData
+        ? metrics.where((m) => (m['metric'] as String? ?? '') == metrics.last['metric']).toList()
+        : const <Map<String, dynamic>>[];
+    final series = sameTypeMetrics.isNotEmpty ? sameTypeMetrics : metrics;
+    final avgMetric = series.isNotEmpty
+        ? series.fold(0.0, (acc, m) => acc + ((m['value'] as num?)?.toDouble() ?? 0)) / series.length
         : 0.0;
-    final weeklyTrend = hasData ? ((metrics.last['value'] as num?)?.toDouble() ?? 0) - ((metrics.first['value'] as num?)?.toDouble() ?? 0) : 0.0;
+    final weeklyTrend = series.length >= 2
+        ? (((series.last['value'] as num?)?.toDouble() ?? 0) -
+            ((series.first['value'] as num?)?.toDouble() ?? 0))
+        : 0.0;
+    final accentColor = isDark ? AppColors.primary : AppColors.lightPrimary;
 
     return Container(
       decoration: BoxDecoration(
@@ -85,18 +96,24 @@ class _PerformanceContent extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
+                    color: accentColor.withValues(alpha: 0.12),
                     borderRadius: AppRadius.brLg,
                   ),
-                  child: Icon(Icons.analytics_rounded, size: 18, color: AppColors.primary),
+                  child: Icon(Icons.analytics_rounded, size: 18, color: accentColor),
                 ),
                 const SizedBox(width: SpacingScale.s10),
-                Text('Performance', style: AppTextStyles.title2.copyWith(
-                  color: textColor,
-                  fontWeight: FontWeight.w600,
-                )),
-                const Spacer(),
-                if (hasData)
+                Expanded(
+                  child: Text(
+                    hasData ? 'Performance ($primaryMetric)' : 'Performance',
+                    style: AppTextStyles.title2.copyWith(
+                      color: textColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (series.length >= 2)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s8, vertical: 2),
                     decoration: BoxDecoration(
@@ -113,7 +130,7 @@ class _PerformanceContent extends StatelessWidget {
                         ),
                         const SizedBox(width: 2),
                         Text(
-                          '${weeklyTrend >= 0 ? '+' : ''}${weeklyTrend.toStringAsFixed(0)}%',
+                          '${weeklyTrend >= 0 ? '+' : ''}${weeklyTrend.toStringAsFixed(1)} $unit',
                           style: AppTextStyles.labelSm.copyWith(
                             color: weeklyTrend >= 0 ? AppColors.emerald : AppColors.danger,
                           ),
@@ -127,7 +144,7 @@ class _PerformanceContent extends StatelessWidget {
             if (hasData) ...[
               SizedBox(
                 height: 200,
-                child: _PerformanceChart(metrics: metrics, isDark: isDark),
+                child: _PerformanceChart(metrics: series, isDark: isDark),
               ),
               const SizedBox(height: SpacingScale.s20),
               Row(
@@ -174,8 +191,8 @@ class _PerformanceContent extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _ScoreBar(
-                      label: 'Latest Score',
-                      value: ((metrics.last['value'] as num?)?.toDouble() ?? 0).clamp(0.0, 100.0),
+                      label: 'Average ($primaryMetric)',
+                      value: avgMetric.clamp(0.0, 100.0),
                       color: AppColors.emerald,
                       isDark: isDark,
                     ),
@@ -183,9 +200,9 @@ class _PerformanceContent extends StatelessWidget {
                   const SizedBox(width: SpacingScale.s12),
                   Expanded(
                     child: _ScoreBar(
-                      label: 'Workout Consistency',
-                      value: (metrics.length * 15.0).clamp(10.0, 100.0),
-                      color: AppColors.cyan,
+                      label: 'Latest ($unit)',
+                      value: ((series.last['value'] as num?)?.toDouble() ?? 0).clamp(0.0, 100.0),
+                      color: isDark ? AppColors.cyan : AppColors.cyanDark,
                       isDark: isDark,
                     ),
                   ),
@@ -211,13 +228,19 @@ class _PerformanceChart extends StatelessWidget {
     final spots = List.generate(recentMetrics.length, (i) {
       return FlSpot(i.toDouble(), (recentMetrics[i]['value'] as num?)?.toDouble() ?? 0);
     });
+    final values = spots.map((s) => s.y).toList();
+    final rawMin = values.isEmpty ? 0.0 : values.reduce((a, b) => a < b ? a : b);
+    final rawMax = values.isEmpty ? 100.0 : values.reduce((a, b) => a > b ? a : b);
+    final chartMinY = rawMin > 0 ? (rawMin * 0.85).floorToDouble() : 0.0;
+    final chartMaxY = rawMax > rawMin ? (rawMax * 1.15).ceilToDouble() : chartMinY + 10.0;
+    final interval = ((chartMaxY - chartMinY) / 4).clamp(0.5, double.infinity);
 
     return LineChart(
       LineChartData(
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          horizontalInterval: 25,
+          horizontalInterval: interval,
           getDrawingHorizontalLine: (value) => FlLine(
             color: isDark ? AppColors.divider : AppColors.lightDivider,
             strokeWidth: 0.5,
@@ -227,12 +250,15 @@ class _PerformanceChart extends StatelessWidget {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 36,
+              reservedSize: 38,
+              interval: interval,
               getTitlesWidget: (value, meta) {
-                if (value == 0) return const SizedBox.shrink();
-                return Text('${value.toInt()}', style: AppTextStyles.captionXs.copyWith(
-                  color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
-                ));
+                return Text(
+                  value >= 10 ? '${value.toInt()}' : value.toStringAsFixed(1),
+                  style: AppTextStyles.captionXs.copyWith(
+                    color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
+                  ),
+                );
               },
             ),
           ),
@@ -242,13 +268,17 @@ class _PerformanceChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 24,
+              interval: (recentMetrics.length / 4).ceilToDouble().clamp(1, double.infinity),
               getTitlesWidget: (value, meta) {
-                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                 final i = value.toInt();
-                if (i < 0 || i >= days.length) return const SizedBox.shrink();
+                if (i < 0 || i >= recentMetrics.length) return const SizedBox.shrink();
+                final rawTs = recentMetrics[i]['loggedAt'];
+                final label = rawTs is Timestamp
+                    ? '${rawTs.toDate().day}/${rawTs.toDate().month}'
+                    : '#${i + 1}';
                 return Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(days[i % 7], style: AppTextStyles.captionXs.copyWith(
+                  child: Text(label, style: AppTextStyles.captionXs.copyWith(
                     color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
                   )),
                 );
@@ -257,8 +287,8 @@ class _PerformanceChart extends StatelessWidget {
           ),
         ),
         borderData: FlBorderData(show: false),
-        minY: 0,
-        maxY: 100,
+        minY: chartMinY,
+        maxY: chartMaxY,
         lineBarsData: [
           LineChartBarData(
             spots: spots,

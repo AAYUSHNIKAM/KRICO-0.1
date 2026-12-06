@@ -7,8 +7,11 @@ import '../../../design_system/widgets/page_headers/page_hero.dart';
 import '../../../design_system/typography/text_styles.dart';
 import '../../../design_system/radius/radius.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
+import '../../../design_system/layouts/premium_shell.dart';
 import '../../../design_system/utils/extensions.dart';
+import '../../../models/user_model.dart';
 import '../../../services/providers.dart';
+import 'workspace_destinations.dart';
 
 class StudentsTab extends ConsumerStatefulWidget {
   final String coachId;
@@ -361,7 +364,16 @@ class _StudentsTabState extends ConsumerState<StudentsTab> {
                     ),
                     const SizedBox(height: SpacingScale.s20),
                     ElevatedButton.icon(
-                      onPressed: () => context.go('/home'),
+                      onPressed: () {
+                        final idx = workspaceDestinations(UserRole.coach)
+                            .indexWhere((d) => d.id == 'jobs');
+                        final nav = WorkspaceNavigation.maybeOf(context);
+                        if (nav != null) {
+                          nav.select(idx >= 0 ? idx : 9);
+                        } else {
+                          context.go('/home');
+                        }
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDark ? AppColors.volt : AppColors.midnightObsidian,
                         foregroundColor: isDark ? Colors.black : Colors.white,
@@ -386,10 +398,11 @@ class _StudentsTabState extends ConsumerState<StudentsTab> {
               final name = data['name'] as String? ?? 'Training Batch';
               final sport = data['sport'] as String? ?? 'General';
               final schedule = data['schedule'] as String? ?? 'Flexible schedule';
-              final capacity = (data['capacity'] as num?)?.toInt() ?? 20;
+              final capacity = ((data['capacity'] ?? data['maxStudents']) as num?)?.toInt() ?? 20;
 
               return _BatchRosterCard(
                 batchId: batchId,
+                coachId: widget.coachId,
                 name: name,
                 sport: sport,
                 schedule: schedule,
@@ -414,6 +427,7 @@ class _StudentsTabState extends ConsumerState<StudentsTab> {
 
 class _BatchRosterCard extends ConsumerStatefulWidget {
   final String batchId;
+  final String coachId;
   final String name;
   final String sport;
   final String schedule;
@@ -423,6 +437,7 @@ class _BatchRosterCard extends ConsumerStatefulWidget {
 
   const _BatchRosterCard({
     required this.batchId,
+    required this.coachId,
     required this.name,
     required this.sport,
     required this.schedule,
@@ -573,7 +588,7 @@ class _BatchRosterCardState extends ConsumerState<_BatchRosterCard> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: studentDocs.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: borderColor.withValues(alpha: 0.5)),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: borderColor.withValues(alpha: 0.5)),
                   itemBuilder: (context, idx) {
                     final sDoc = studentDocs[idx];
                     final sData = sDoc.data();
@@ -583,9 +598,14 @@ class _BatchRosterCardState extends ConsumerState<_BatchRosterCard> {
                     final status = sData['status'] as String? ?? 'active';
                     final isEnrolled = status == 'active';
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s16, vertical: 10),
-                      child: Row(
+                    return InkWell(
+                      onTap: () => context.push(
+                        '/student-progress/$sId',
+                        extra: {'coachId': widget.coachId},
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s16, vertical: 10),
+                        child: Row(
                         children: [
                           Container(
                             width: 36,
@@ -718,6 +738,7 @@ class _BatchRosterCardState extends ConsumerState<_BatchRosterCard> {
                             ],
                           ),
                         ],
+                      ),
                       ),
                     );
                   },

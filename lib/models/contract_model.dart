@@ -56,7 +56,7 @@ class ContractModel {
   final DateTime? updatedAt;
 
   factory ContractModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return ContractModel(
       contractId: doc.id,
       type: _parseType(data['type'] as String? ?? 'coaching'),

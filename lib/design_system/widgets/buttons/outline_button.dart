@@ -39,15 +39,18 @@ class _OutlineButtonState extends State<OutlineButton> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isDisabled = widget.disabled || widget.loading;
-    final accentColor = widget.color ?? AppColors.primary;
+    final accentColor = widget.color ??
+        (isDark ? AppColors.primary : AppColors.heroLightCta);
     final borderColor = isDisabled
-        ? AppColors.divider
+        ? (isDark ? AppColors.divider : AppColors.lightDivider)
         : _hovered
             ? accentColor
             : isDark
                 ? AppColors.border
                 : AppColors.lightBorder;
-    final fgColor = isDisabled ? AppColors.textDisabled : accentColor;
+    final fgColor = isDisabled
+        ? (isDark ? AppColors.textDisabled : AppColors.lightTextDisabled)
+        : accentColor;
 
     final hPad = widget.size == ButtonSize.sm
         ? SpacingScale.s12

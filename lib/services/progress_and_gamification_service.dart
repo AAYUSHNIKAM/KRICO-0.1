@@ -105,16 +105,19 @@ class ProgressAndGamificationService {
       'loggedAt': FieldValue.serverTimestamp(),
     });
 
-    // 5. Save PB metrics to player_metrics collection
+    // 5. Save PB metrics to playerMetrics collection (aligned with PerformanceTab & PlayerService)
     for (final entry in newPbMetrics.entries) {
-      final metricRef = _firestore.collection('player_metrics').doc();
+      final metricRef = _firestore.collection('playerMetrics').doc();
       await metricRef.set({
         'id': metricRef.id,
         'playerId': playerId,
+        'metric': entry.key,
         'metricName': entry.key,
         'value': entry.value,
+        'unit': 'PB',
         'sport': sport,
         'coachId': coachId,
+        'loggedAt': FieldValue.serverTimestamp(),
         'recordedAt': FieldValue.serverTimestamp(),
       });
     }

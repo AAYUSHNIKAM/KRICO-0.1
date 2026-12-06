@@ -64,7 +64,7 @@ class CoachModel {
   bool get isBookingEligible => hasConfiguredRoutines;
 
   factory CoachModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return CoachModel(
       coachId: doc.id,
       name: data['name'] as String? ?? '',

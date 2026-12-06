@@ -99,11 +99,11 @@ class _PremiumTopBarState extends ConsumerState<PremiumTopBar> {
         ),
         child: Focus(
           onFocusChange: (v) => setState(() => _searchFocused = v),
-          child: GestureDetector(
+          child: TextField(
+            readOnly: true,
+            mouseCursor: SystemMouseCursors.click,
             onTap: () => context.push(AppRoutes.search),
-            child: TextField(
-              readOnly: true,
-              style: AppTextStyles.body.copyWith(color: textColor),
+            style: AppTextStyles.body.copyWith(color: textColor),
               decoration: InputDecoration(
                 hintText: 'Search people...',
                 hintStyle: AppTextStyles.body.copyWith(color: hintColor),
@@ -118,7 +118,6 @@ class _PremiumTopBarState extends ConsumerState<PremiumTopBar> {
                 isDense: true,
               ),
             ),
-          ),
         ),
       ),
     );
@@ -173,9 +172,16 @@ class _PremiumTopBarState extends ConsumerState<PremiumTopBar> {
   }
 
   Widget _buildProfileAvatar(bool isDark) {
+    final userId = ref.watch(authStateProvider).value?.uid;
     return AppIconButton(
       icon: AppIcons.person,
-      onPressed: () {},
+      onPressed: () {
+        if (userId != null && userId.isNotEmpty) {
+          context.push('/profile/$userId');
+        } else {
+          context.push(AppRoutes.settings);
+        }
+      },
       size: 36,
       backgroundColor: isDark ? AppColors.surfaceSecondary : AppColors.lightSurfaceSecondary,
     );

@@ -11,17 +11,20 @@ import '../../data/session_qr_service.dart';
 class SessionAttendanceScannerModal extends ConsumerStatefulWidget {
   final String currentUserId;
   final String? initialSessionId;
+  final bool isPlayer;
 
   const SessionAttendanceScannerModal({
     super.key,
     required this.currentUserId,
     this.initialSessionId,
+    this.isPlayer = true,
   });
 
   static Future<bool?> show(
     BuildContext context, {
     required String currentUserId,
     String? initialSessionId,
+    bool isPlayer = true,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -30,6 +33,7 @@ class SessionAttendanceScannerModal extends ConsumerStatefulWidget {
       builder: (context) => SessionAttendanceScannerModal(
         currentUserId: currentUserId,
         initialSessionId: initialSessionId,
+        isPlayer: isPlayer,
       ),
     );
   }
@@ -47,7 +51,7 @@ class _SessionAttendanceScannerModalState
 
   bool _isVerifying = false;
   CheckInResult? _result;
-  bool _cameraFallback = false;
+  final bool _cameraFallback = false;
   bool _torchOn = false;
 
   @override
@@ -58,9 +62,6 @@ class _SessionAttendanceScannerModalState
       facing: CameraFacing.back,
       torchEnabled: false,
     );
-    if (widget.initialSessionId != null && widget.initialSessionId!.isNotEmpty) {
-      _pinController.text = SessionQrService.getQuickPin(widget.initialSessionId!);
-    }
   }
 
   @override
@@ -83,7 +84,7 @@ class _SessionAttendanceScannerModalState
       final res = await _qrService.verifyAndRecordAttendance(
         rawPayload: trimmed,
         attendeeUserId: widget.currentUserId,
-        isPlayer: true,
+        isPlayer: widget.isPlayer,
       );
 
       if (mounted) {
@@ -104,7 +105,7 @@ class _SessionAttendanceScannerModalState
           _isVerifying = false;
           _result = CheckInResult(
             success: false,
-            message: 'Verification failed: ',
+            message: 'Verification failed: $e',
           );
         });
       }
@@ -206,8 +207,8 @@ class _SessionAttendanceScannerModalState
                 ElevatedButton(
                   onPressed: () => Navigator.of(context).pop(true),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                    foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
                   ),
@@ -397,16 +398,19 @@ class _SessionAttendanceScannerModalState
                 ElevatedButton(
                   onPressed: _isVerifying ? null : () => _submitVerification(_pinController.text),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                    foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
                   ),
                   child: _isVerifying
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                          ),
                         )
                       : const Text('Verify OTP & Check In', style: TextStyle(fontWeight: FontWeight.bold)),
                 ),

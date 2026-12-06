@@ -52,7 +52,7 @@ class VenueModel {
   final DateTime? updatedAt;
 
   factory VenueModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return VenueModel(
       venueId: doc.id,
       name: data['name'] as String? ?? '',
@@ -61,13 +61,13 @@ class VenueModel {
       city: data['city'] as String?,
       latitude: (data['latitude'] as num?)?.toDouble(),
       longitude: (data['longitude'] as num?)?.toDouble(),
-      amenities: (data['amenities'] as List<dynamic>?)?.cast<String>(),
-      images: (data['images'] as List<dynamic>?)?.cast<String>(),
+      amenities: (data['amenities'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
+      images: (data['images'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
       contactPhone: data['contactPhone'] as String?,
       website: data['website'] as String?,
       openingHours: data['openingHours'] as String?,
-      sports: (data['sports'] as List<dynamic>?)?.cast<String>(),
-      capacity: data['capacity'] as int?,
+      sports: (data['sports'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
+      capacity: (data['capacity'] as num?)?.toInt(),
       rating: (data['rating'] as num?)?.toDouble() ?? 0,
       isGoogleSourced: data['isGoogleSourced'] as bool? ?? false,
       googlePlaceId: data['googlePlaceId'] as String?,
@@ -165,7 +165,7 @@ class VenueBookingModel {
   String get dateKey => '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   factory VenueBookingModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return VenueBookingModel(
       bookingId: doc.id,
       venueId: data['venueId'] as String? ?? '',

@@ -32,6 +32,13 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
   int _squadSize = 4;
 
   @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _selectedDate = DateTime(now.year, now.month, now.day);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.background : AppColors.lightBackground;
@@ -101,6 +108,8 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
   }
 
   Widget _buildStepIndicator(bool isDark, Color textPrimary, Color textSecondary) {
+    final activeBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+    final activeFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
     return Row(
       children: List.generate(3, (i) {
         final isActive = i == _currentStep;
@@ -112,21 +121,21 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                 Expanded(
                   child: Container(
                     height: 2,
-                    color: isDone ? AppColors.primary : (isDark ? AppColors.border : AppColors.lightBorder),
+                    color: isDone ? activeBg : (isDark ? AppColors.border : AppColors.lightBorder),
                   ),
                 ),
               Container(
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: isDone || isActive ? AppColors.primary : (isDark ? AppColors.surfaceSecondary : AppColors.lightSurfaceSecondary),
+                  color: isDone || isActive ? activeBg : (isDark ? AppColors.surfaceSecondary : AppColors.lightSurfaceSecondary),
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: isDone
-                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                      ? Icon(Icons.check_rounded, size: 16, color: activeFg)
                       : Text('${i + 1}', style: AppTextStyles.buttonSm.copyWith(
-                          color: isActive ? Colors.white : textSecondary,
+                          color: isActive ? activeFg : textSecondary,
                           fontWeight: FontWeight.w700,
                         )),
                 ),
@@ -135,7 +144,7 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                 Expanded(
                   child: Container(
                     height: 2,
-                    color: isActive || isDone ? AppColors.primary : (isDark ? AppColors.border : AppColors.lightBorder),
+                    color: isActive || isDone ? activeBg : (isDark ? AppColors.border : AppColors.lightBorder),
                   ),
                 ),
             ],
@@ -148,7 +157,7 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
   Widget _buildDateStep(VenueModel venue, bool isDark, Color textPrimary, Color textSecondary) {
     final now = DateTime.now();
     final availableDates = <DateTime>{
-      for (int i = 1; i <= 60; i++)
+      for (int i = 0; i <= 60; i++)
         DateTime(now.year, now.month, now.day + i),
     };
 
@@ -167,7 +176,7 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
             border: Border.all(color: (isDark ? AppColors.border : AppColors.lightBorder).withValues(alpha: 0.5)),
           ),
           child: AvailabilityCalendar(
-            selectedDate: _selectedDate ?? DateTime.now(),
+            selectedDate: _selectedDate ?? DateTime(now.year, now.month, now.day),
             availableDates: availableDates,
             onDateSelected: (date) => setState(() {
               _selectedDate = date;
@@ -243,9 +252,9 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
               const Divider(height: SpacingScale.s24),
               _buildReviewRow(Icons.currency_rupee_rounded, 'Amount', '₹${amount.toInt()}', textPrimary, textSecondary),
               const Divider(height: SpacingScale.s24),
-              _buildReviewRow(Icons.receipt_rounded, 'Platform Fee', '₹${(amount * 0.10).toInt()}', textPrimary, textSecondary),
+              _buildReviewRow(Icons.receipt_rounded, 'Platform Fee (10%)', '₹${(amount * 0.10).toInt()}', textPrimary, textSecondary),
               const Divider(height: SpacingScale.s24),
-              _buildReviewRow(Icons.account_balance_wallet_rounded, 'Total', '₹${total.toInt()}', AppColors.primary, textSecondary),
+              _buildReviewRow(Icons.account_balance_wallet_rounded, 'Total', '₹${total.toInt()}', isDark ? AppColors.primary : AppColors.lightPrimary, textSecondary),
             ],
           ),
         ),
@@ -266,10 +275,10 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                      color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.group_add_rounded, color: Color(0xFF00E5FF), size: 18),
+                    child: Icon(Icons.group_add_rounded, color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -277,13 +286,13 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Split Court Cost with Squad', style: TextStyle(fontWeight: FontWeight.w800, color: textPrimary, fontSize: 14)),
-                        Text('Invite friends to pay their share via shareable pass link', style: TextStyle(color: textSecondary, fontSize: 11)),
+                        Text('Estimate per-player cost share', style: TextStyle(color: textSecondary, fontSize: 11)),
                       ],
                     ),
                   ),
                   Switch.adaptive(
                     value: _splitWithTeam,
-                    activeTrackColor: const Color(0xFFCCFF00),
+                    activeTrackColor: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                     onChanged: (val) => setState(() => _splitWithTeam = val),
                   ),
                 ],
@@ -292,21 +301,23 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                 const SizedBox(height: 12),
                 const Divider(),
                 const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Squad Size:', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600, fontSize: 12)),
-                    Row(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [2, 4, 6, 10].map((count) {
                         final isSel = _squadSize == count;
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: ChoiceChip(
-                            label: Text('$count players', style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? Colors.black : textPrimary)),
-                            selected: isSel,
-                            selectedColor: const Color(0xFFCCFF00),
-                            onSelected: (_) => setState(() => _squadSize = count),
-                          ),
+                        final selBg = isDark ? AppColors.heroDarkCta : AppColors.heroLightCta;
+                        final selFg = isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText;
+                        return ChoiceChip(
+                          label: Text('$count players', style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? selFg : textPrimary)),
+                          selected: isSel,
+                          selectedColor: selBg,
+                          onSelected: (_) => setState(() => _squadSize = count),
                         );
                       }).toList(),
                     ),
@@ -316,18 +327,18 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                    color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark).withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.3)),
+                    border: Border.all(color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.share_rounded, size: 16, color: Color(0xFF00E5FF)),
+                      Icon(Icons.calculate_outlined, size: 16, color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Your Share: ₹${(total / _squadSize).ceil()} \u2022 Match Invite Link will be generated upon confirmation',
-                          style: const TextStyle(color: Color(0xFF00E5FF), fontWeight: FontWeight.w700, fontSize: 11.5),
+                          'Estimated Share: ₹${(total / _squadSize).ceil()} per player (₹${total.toInt()} total across $_squadSize players)',
+                          style: TextStyle(color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark, fontWeight: FontWeight.w700, fontSize: 11.5),
                         ),
                       ),
                     ],
@@ -446,6 +457,7 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
 
     final slot = VenueTimeSlot.slots.where((s) => s.startTime == slotStart).firstOrNull;
     final amount = slot?.price.toDouble() ?? venue.pricePerHour ?? 0;
+    final total = amount + amount * 0.10;
 
     setState(() => _isSubmitting = true);
     try {
@@ -458,7 +470,7 @@ class _VenueBookingScreenState extends ConsumerState<VenueBookingScreen> {
         userName: userName,
         date: date,
         startTime: slotStart,
-        amount: amount,
+        amount: total,
       );
       if (!mounted) return;
       setState(() {

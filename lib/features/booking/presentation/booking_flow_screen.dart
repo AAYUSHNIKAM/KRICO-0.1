@@ -10,16 +10,29 @@ import '../../../design_system/spacing/spacing_scale.dart';
 import '../../../design_system/radius/radius.dart';
 import '../../../design_system/widgets/buttons/primary_button.dart';
 import '../../../models/coach_model.dart';
+import '../../../models/player_model.dart';
+import '../../../models/user_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/booking_providers.dart';
-import '../../../services/availability_service.dart';
+import '../../../services/providers.dart';
 import 'widgets/availability_calendar.dart';
 import 'widgets/time_slot_picker.dart';
 
 class BookingFlowScreen extends ConsumerStatefulWidget {
   final CoachModel coach;
+  final DateTime? initialDate;
+  final String? initialSlot;
+  final String? initialSport;
+  final double? initialPrice;
 
-  const BookingFlowScreen({super.key, required this.coach});
+  const BookingFlowScreen({
+    super.key,
+    required this.coach,
+    this.initialDate,
+    this.initialSlot,
+    this.initialSport,
+    this.initialPrice,
+  });
 
   @override
   ConsumerState<BookingFlowScreen> createState() => _BookingFlowScreenState();
@@ -42,6 +55,7 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
   String? _couponError;
   bool _isValidatingCoupon = false;
   String? _confirmedSessionId;
+  String? _selectedChildId;
 
 
   final List<String> _paymentMethods = [
@@ -53,13 +67,16 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedSport = (widget.coach.specialization != null && widget.coach.specialization!.trim().isNotEmpty)
-        ? widget.coach.specialization!.trim()
-        : 'General';
+    _selectedSport = (widget.initialSport != null && widget.initialSport!.trim().isNotEmpty)
+        ? widget.initialSport!.trim()
+        : (widget.coach.specialization != null && widget.coach.specialization!.trim().isNotEmpty)
+            ? widget.coach.specialization!.trim()
+            : 'General';
+    _selectedDate = widget.initialDate ?? DateTime.now().add(const Duration(days: 1));
+    _selectedSlot = widget.initialSlot;
     _notesCtrl = TextEditingController();
     _couponCtrl = TextEditingController();
     _emergencyContactCtrl = TextEditingController();
-    _selectedDate = DateTime.now().add(const Duration(days: 1));
   }
 
   @override
@@ -70,7 +87,10 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
     super.dispose();
   }
 
-  double get _sessionPrice => widget.coach.hourlyRate > 0 ? widget.coach.hourlyRate : 500.0;
+  double get _sessionPrice =>
+      (widget.initialPrice != null && widget.initialPrice! > 0)
+          ? widget.initialPrice!
+          : (widget.coach.hourlyRate > 0 ? widget.coach.hourlyRate : 500.0);
   double get _platformFee => _sessionPrice * 0.10;
   double get _totalPrice => (_sessionPrice + _platformFee - _discountAmount).clamp(0.0, double.infinity);
 
@@ -116,14 +136,31 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
     });
 
     try {
-      final snap = await FirebaseFirestore.instance.collection('coupons').doc(code).get();
-      if (snap.exists && snap.data()?['isActive'] == true) {
-        final data = snap.data()!;
-        final type = data['type'] as String? ?? 'flat';
-        final val = (data['value'] as num?)?.toDouble() ?? 50.0;
-        final discount = type == 'percentage'
-            ? (_sessionPrice * (val / 100))
-            : val;
+      final couponsCol = FirebaseFirestore.instance.collection('coupons');
+      DocumentSnapshot<Map<String, dynamic>>? matchedDoc;
+      final directSnap = await couponsCol.doc(code).get();
+      if (directSnap.exists) {
+        matchedDoc = directSnap;
+      } else {
+        final querySnap = await couponsCol.where('code', isEqualTo: code).limit(1).get();
+        if (querySnap.docs.isNotEmpty) {
+          matchedDoc = querySnap.docs.first;
+        }
+      }
+
+      if (matchedDoc != null && matchedDoc.exists) {
+        final data = matchedDoc.data()!;
+        if (data['isActive'] != true) {
+          setState(() => _couponError = 'This promo code has expired or is inactive.');
+          return;
+        }
+        final type = data['type'] as String?;
+        final rawValue = data['value'] as num?;
+        final discountStr = data['discount'] as String? ?? '';
+        final isPercent = type == 'percentage' || (type == null && discountStr.contains('%'));
+        final parsedVal = rawValue?.toDouble() ??
+            (double.tryParse(RegExp(r'(\d+(?:\.\d+)?)').firstMatch(discountStr)?.group(1) ?? '') ?? 50.0);
+        final discount = isPercent ? (_sessionPrice * (parsedVal / 100)) : parsedVal;
         setState(() {
           _appliedCouponCode = code;
           _discountAmount = discount.clamp(0.0, _sessionPrice);
@@ -135,7 +172,7 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
       if (code == 'FIRST50') {
         setState(() {
           _appliedCouponCode = 'FIRST50';
-          _discountAmount = 50.0;
+          _discountAmount = 50.0.clamp(0.0, _sessionPrice);
           _couponError = null;
         });
       } else if (code == 'SPORT20') {
@@ -147,13 +184,13 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
       } else if (code == 'PRO100') {
         setState(() {
           _appliedCouponCode = 'PRO100';
-          _discountAmount = 100.0;
+          _discountAmount = 100.0.clamp(0.0, _sessionPrice);
           _couponError = null;
         });
       } else if (code == 'CHAMPION') {
         setState(() {
           _appliedCouponCode = 'CHAMPION';
-          _discountAmount = 200.0;
+          _discountAmount = 200.0.clamp(0.0, _sessionPrice);
           _couponError = null;
         });
       } else {
@@ -162,10 +199,16 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
         });
       }
     } catch (_) {
-      if (code == 'FIRST50' || code == 'SPORT20' || code == 'PRO100') {
+      if (code == 'FIRST50' || code == 'SPORT20' || code == 'PRO100' || code == 'CHAMPION') {
         setState(() {
           _appliedCouponCode = code;
-          _discountAmount = code == 'FIRST50' ? 50.0 : (code == 'PRO100' ? 100.0 : 75.0);
+          _discountAmount = switch (code) {
+            'FIRST50' => 50.0.clamp(0.0, _sessionPrice),
+            'SPORT20' => (_sessionPrice * 0.20).clamp(0.0, 150.0),
+            'PRO100' => 100.0.clamp(0.0, _sessionPrice),
+            'CHAMPION' => 200.0.clamp(0.0, _sessionPrice),
+            _ => 0.0,
+          };
           _couponError = null;
         });
       } else {
@@ -232,13 +275,18 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(SpacingScale.s16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_currentStep == 0) _buildDateAndServiceStep(isDark, textPrimary, textSecondary, surfaceColor),
-                if (_currentStep == 1) _buildTimeStep(isDark, textPrimary, textSecondary, surfaceColor),
-                if (_currentStep == 2) _buildReviewAndPayStep(isDark, textPrimary, textSecondary, surfaceColor),
-              ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_currentStep == 0) _buildDateAndServiceStep(isDark, textPrimary, textSecondary, surfaceColor),
+                    if (_currentStep == 1) _buildTimeStep(isDark, textPrimary, textSecondary, surfaceColor),
+                    if (_currentStep == 2) _buildReviewAndPayStep(isDark, textPrimary, textSecondary, surfaceColor),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -267,8 +315,8 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
                   backgroundColor: isCompleted
                       ? AppColors.success
                       : isActive
-                          ? AppColors.primary
-                          : (isDark ? AppColors.card : AppColors.lightCard),
+                          ? (isDark ? AppColors.heroDarkCta : AppColors.heroLightCta)
+                          : (isDark ? AppColors.card : AppColors.lightSurfaceSecondary),
                   child: isCompleted
                       ? const Icon(Icons.check, size: 14, color: Colors.white)
                       : Text(
@@ -276,7 +324,9 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: isActive ? Colors.white : textSecondary,
+                            color: isActive
+                                ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                                : textSecondary,
                           ),
                         ),
                 ),
@@ -309,13 +359,93 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
 
   Widget _buildDateAndServiceStep(bool isDark, Color textPrimary, Color textSecondary, Color surfaceColor) {
     final spec = widget.coach.specialization?.trim();
-    final sportsList = (spec != null && spec.isNotEmpty)
-        ? [spec, 'Fitness & Conditioning', 'General Training']
-        : ['General Training', 'Fitness & Conditioning', 'Cricket', 'Football', 'Tennis'];
+    final sportsList = <String>{
+      if (widget.initialSport != null && widget.initialSport!.trim().isNotEmpty)
+        widget.initialSport!.trim(),
+      if (spec != null && spec.isNotEmpty) spec,
+      if (spec != null && spec.isNotEmpty) ...['Fitness & Conditioning', 'General Training']
+      else ...['General Training', 'Fitness & Conditioning', 'Cricket', 'Football', 'Tennis'],
+    }.toList();
+
+    final uid = ref.watch(authStateProvider).value?.uid;
+    final userProfile = uid != null ? ref.watch(userProfileProvider(uid)).asData?.value : null;
+    final isParent = userProfile?.role == UserRole.parent;
+    final childrenAsync = isParent ? ref.watch(parentPlayersProvider(uid!)) : null;
+    final datesAsync = ref.watch(availableDatesProvider((coachId: widget.coach.coachId, monthsAhead: 2)));
+    final fallbackDates = {
+      for (int i = 0; i <= 30; i++) DateTime.now().add(Duration(days: i)),
+    };
+    final availableDates = datesAsync.asData?.value ?? fallbackDates;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (isParent && childrenAsync != null) ...[
+          Text('Booking For Child Athlete', style: AppTextStyles.title3.copyWith(color: textPrimary, fontWeight: FontWeight.w700)),
+          const SizedBox(height: SpacingScale.s8),
+          childrenAsync.when(
+            data: (children) {
+              if (children.isEmpty) {
+                return Container(
+                  padding: const EdgeInsets.all(SpacingScale.s12),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.12),
+                    borderRadius: AppRadius.brLg,
+                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.family_restroom_rounded, color: AppColors.warning),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Link a child athlete profile first to book on their behalf.',
+                          style: AppTextStyles.caption.copyWith(color: textPrimary),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context.push('/add-child'),
+                        child: const Text('Add Child'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final selectedId = (_selectedChildId != null && children.any((c) => c.playerId == _selectedChildId))
+                  ? _selectedChildId!
+                  : children.first.playerId;
+              if (_selectedChildId != selectedId) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) setState(() => _selectedChildId = selectedId);
+                });
+              }
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.card : AppColors.lightCard,
+                  borderRadius: AppRadius.brLg,
+                  border: Border.all(color: isDark ? AppColors.border : AppColors.lightBorder),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: selectedId,
+                    isExpanded: true,
+                    items: children
+                        .map((c) => DropdownMenuItem(
+                              value: c.playerId,
+                              child: Text('${c.name} (${c.level ?? "Athlete"})', style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600)),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedChildId = v),
+                  ),
+                ),
+              );
+            },
+            loading: () => const LinearProgressIndicator(),
+            error: (_, _) => const SizedBox.shrink(),
+          ),
+          const SizedBox(height: SpacingScale.s20),
+        ],
         Text('Select Sport', style: AppTextStyles.title3.copyWith(color: textPrimary, fontWeight: FontWeight.w700)),
         const SizedBox(height: SpacingScale.s8),
         Wrap(
@@ -326,9 +456,11 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
             return ChoiceChip(
               label: Text(sport),
               selected: isSelected,
-              selectedColor: AppColors.primary,
+              selectedColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : textPrimary,
+                color: isSelected
+                    ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                    : textPrimary,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
               onSelected: (_) => setState(() => _selectedSport = sport),
@@ -340,9 +472,7 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
         const SizedBox(height: SpacingScale.s8),
         AvailabilityCalendar(
           selectedDate: _selectedDate ?? DateTime.now().add(const Duration(days: 1)),
-          availableDates: {
-            for (int i = 1; i <= 30; i++) DateTime.now().add(Duration(days: i)),
-          },
+          availableDates: availableDates,
           onDateSelected: (date) {
             setState(() {
               _selectedDate = date;
@@ -397,42 +527,53 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
           data: (slots) {
             final now = DateTime.now();
             final earliestAllowed = now.add(Duration(hours: widget.coach.leadTimeHours));
-            final baseSlots = slots.isNotEmpty ? slots : AvailabilityService.defaultSlots;
-            final available = baseSlots.where((slotStr) {
+            final available = slots.where((slotStr) {
               final parsed = _parseSlotToDateTime(normalizedDate, slotStr);
               return parsed.isAfter(earliestAllowed);
             }).toList();
 
             return TimeSlotPicker(
-              availableSlots: available.isNotEmpty ? available : baseSlots,
-              selectedSlot: _selectedSlot,
+              availableSlots: available,
+              selectedSlot: available.contains(_selectedSlot) ? _selectedSlot : null,
               onSlotSelected: (slot) => setState(() => _selectedSlot = slot),
             );
           },
-          loading: () => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00E5FF)),
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00E5FF)),
+              ),
+            ),
+          ),
+          error: (e, _) => Container(
+            padding: const EdgeInsets.all(SpacingScale.s12),
+            decoration: BoxDecoration(
+              color: AppColors.danger.withValues(alpha: 0.08),
+              borderRadius: AppRadius.brLg,
+              border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Unable to load slots right now.',
+                    style: AppTextStyles.bodySm.copyWith(color: textSecondary),
                   ),
                 ),
-              ),
-              TimeSlotPicker(
-                availableSlots: AvailabilityService.defaultSlots,
-                selectedSlot: _selectedSlot,
-                onSlotSelected: (slot) => setState(() => _selectedSlot = slot),
-              ),
-            ],
-          ),
-          error: (_, _) => TimeSlotPicker(
-            availableSlots: AvailabilityService.defaultSlots,
-            selectedSlot: _selectedSlot,
-            onSlotSelected: (slot) => setState(() => _selectedSlot = slot),
+                TextButton(
+                  onPressed: () {
+                    final date = _selectedDate ?? DateTime.now().add(const Duration(days: 1));
+                    ref.invalidate(availableTimeSlotsProvider((coachId: widget.coach.coachId, date: date)));
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: SpacingScale.s20),
@@ -474,10 +615,14 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                     child: Text(
                       widget.coach.name.isNotEmpty ? widget.coach.name[0].toUpperCase() : 'C',
-                      style: const TextStyle(fontSize: 20, color: Colors.white, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: SpacingScale.s12),
@@ -636,8 +781,8 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
             children: [
               CheckboxListTile(
                 value: _waiverAccepted,
-                activeColor: const Color(0xFFCCFF00),
-                checkColor: Colors.black,
+                activeColor: isDark ? const Color(0xFFCCFF00) : AppColors.heroLightCta,
+                checkColor: isDark ? Colors.black : Colors.white,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
                 title: Text(
@@ -649,6 +794,37 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
                   style: TextStyle(fontSize: 11, color: textSecondary),
                 ),
                 onChanged: (val) => setState(() => _waiverAccepted = val ?? false),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('Safety & Cancellation Terms'),
+                        content: const Text(
+                          '• Participants confirm they are physically cleared for supervised sports drills.\n'
+                          '• Coach cancellations before session start issue an automatic 100% escrow refund.\n'
+                          '• Player cancellations made at least 24 hours ahead qualify for full reschedule or refund per platform policy.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('View Terms', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
               ),
             ],
           ),
@@ -882,8 +1058,11 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
 
   Future<void> _handleNext() async {
     if (_currentStep < 2) {
-      if (_currentStep == 0 && _selectedSlot == null) {
-        _selectedSlot = '10:00 AM';
+      if (_currentStep == 1 && _selectedSlot == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select an available time slot first.')),
+        );
+        return;
       }
       setState(() => _currentStep++);
       return;
@@ -907,13 +1086,43 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
       return;
     }
 
+    final userProfile = ref.read(userProfileProvider(user.uid)).asData?.value;
+    String targetPlayerId = user.uid;
+    if (userProfile?.role == UserRole.parent) {
+      final children = ref.read(parentPlayersProvider(user.uid)).asData?.value ?? const <PlayerModel>[];
+      if (children.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please add or link a child athlete before booking.'),
+            backgroundColor: AppColors.warning,
+          ),
+        );
+        return;
+      }
+      final chosen = children.firstWhere(
+        (c) => c.playerId == _selectedChildId,
+        orElse: () => children.first,
+      );
+      if (chosen.monthlySpendingLimit > 0 && _totalPrice > chosen.monthlySpendingLimit) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Total (₹${_totalPrice.toInt()}) exceeds ${chosen.name}\'s monthly spending limit (₹${chosen.monthlySpendingLimit.toInt()}).'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+      targetPlayerId = chosen.playerId;
+    }
+
     setState(() => _submitting = true);
     try {
       final sessionTime = _calculatedSessionDateTime ?? DateTime.now().add(const Duration(days: 1, hours: 10));
       final bookingService = ref.read(bookingServiceProvider);
       final result = await bookingService.createBooking(
         coachId: widget.coach.coachId,
-        playerId: user.uid,
+        playerId: targetPlayerId,
+        bookedBy: user.uid,
         dateTime: sessionTime,
         sport: _selectedSport,
         amount: _sessionPrice,
@@ -1001,7 +1210,7 @@ class _BookingFlowScreenState extends ConsumerState<BookingFlowScreen> {
               icon: Icons.sports_score_rounded,
               onPressed: () {
                 if (_confirmedSessionId != null && _confirmedSessionId!.isNotEmpty) {
-                  context.push('/session/' + _confirmedSessionId!);
+                  context.pushReplacement('/session/${_confirmedSessionId!}');
                 } else {
                   context.go('/home');
                 }

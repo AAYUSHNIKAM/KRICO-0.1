@@ -108,7 +108,7 @@ class _AchievementsContent extends StatelessWidget {
                         Icon(Icons.workspace_premium_rounded, size: 12, color: AppColors.gold),
                         const SizedBox(width: 4),
                         Text(
-                          'Trophy Room & PDF',
+                          'Trophy Room',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,

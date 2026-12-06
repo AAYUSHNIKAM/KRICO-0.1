@@ -126,9 +126,9 @@ class AchievementTab extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.trending_up_rounded, size: 20, color: AppColors.primary),
+                      Icon(Icons.trending_up_rounded, size: 20, color: isDark ? AppColors.primary : AppColors.lightPrimary),
                       SizedBox(height: SpacingScale.s8),
-                      Text('${level.level}', style: AppTextStyles.numericSm.copyWith(color: AppColors.primary)),
+                      Text('${level.level}', style: AppTextStyles.numericSm.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary)),
                       Text('Level', style: AppTextStyles.caption.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
                     ],
                   ),
@@ -192,7 +192,7 @@ class AchievementTab extends ConsumerWidget {
                   children: [
                     Text('Progress to next level', style: AppTextStyles.label.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
                     Text('${(progress * 100).toInt()}%',
-                        style: AppTextStyles.label.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                        style: AppTextStyles.label.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary, fontWeight: FontWeight.w600)),
                   ],
                 ),
                 SizedBox(height: SpacingScale.s10),
@@ -207,7 +207,7 @@ class AchievementTab extends ConsumerWidget {
                       alignment: Alignment.centerLeft,
                       widthFactor: progress,
                       child: Container(
-                        color: AppColors.primary,
+                        color: isDark ? AppColors.primary : AppColors.lightPrimary,
                       ),
                     ),
                   ),

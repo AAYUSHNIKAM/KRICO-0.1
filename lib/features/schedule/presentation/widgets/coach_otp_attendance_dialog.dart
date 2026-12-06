@@ -48,7 +48,6 @@ class CoachOtpAttendanceDialog extends ConsumerStatefulWidget {
 class _CoachOtpAttendanceDialogState
     extends ConsumerState<CoachOtpAttendanceDialog> {
   final TextEditingController _otpController = TextEditingController();
-  final SessionQrService _qrService = SessionQrService();
 
   bool _isVerifying = false;
   String? _errorMessage;
@@ -92,6 +91,7 @@ class _CoachOtpAttendanceDialogState
           'status': 'checked_in',
           'checkedInAt': FieldValue.serverTimestamp(),
           'checkInMethod': 'coach_otp_input',
+          'checkoutOtp': SessionQrService.getQuickPin('${widget.sessionId}_checkout'),
           'updatedAt': FieldValue.serverTimestamp(),
         });
 
@@ -99,25 +99,15 @@ class _CoachOtpAttendanceDialogState
           Navigator.of(context).pop(true);
         }
       } else {
-        final res = await _qrService.verifyAndRecordAttendance(
-          rawPayload: otp,
-          attendeeUserId: widget.coachId,
-          isPlayer: false,
-        );
-
-        if (res.success) {
-          if (mounted) Navigator.of(context).pop(true);
-        } else {
-          setState(() {
-            _isVerifying = false;
-            _errorMessage = 'Invalid OTP. Ask  to confirm the code on their screen.';
-          });
-        }
+        setState(() {
+          _isVerifying = false;
+          _errorMessage = 'Invalid OTP. Ask ${widget.playerName} to confirm the code on their screen.';
+        });
       }
     } catch (e) {
       setState(() {
         _isVerifying = false;
-        _errorMessage = 'Verification error: ';
+        _errorMessage = 'Verification error: $e';
       });
     }
   }
@@ -163,7 +153,7 @@ class _CoachOtpAttendanceDialogState
                         ),
                       ),
                       Text(
-                        'Verify check-in for ',
+                        'Verify check-in for ${widget.playerName}',
                         style: AppTextStyles.caption.copyWith(color: textSecondary),
                       ),
                     ],
@@ -185,7 +175,7 @@ class _CoachOtpAttendanceDialogState
                   const SizedBox(width: SpacingScale.s8),
                   Expanded(
                     child: Text(
-                      'Ask  to open their session page and read out the 6-digit Check-In OTP.',
+                      'Ask ${widget.playerName} to open their session page and read out the 6-digit Check-In OTP.',
                       style: TextStyle(fontSize: 12, color: textSecondary, height: 1.3),
                     ),
                   ),

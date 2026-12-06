@@ -21,14 +21,14 @@ class AvailabilityModel {
   final DateTime? createdAt;
 
   factory AvailabilityModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return AvailabilityModel(
       availabilityId: doc.id,
       coachId: data['coachId'] as String? ?? '',
-      date: (data['date'] as Timestamp).toDate(),
-      timeSlots: (data['timeSlots'] as List<dynamic>?)?.cast<String>() ?? [],
+      date: parseTimestamp(data['date']) ?? DateTime.now(),
+      timeSlots: (data['timeSlots'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       isRecurring: data['isRecurring'] as bool? ?? false,
-      recurringDays: (data['recurringDays'] as List<dynamic>?)?.cast<int>(),
+      recurringDays: (data['recurringDays'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList(),
       createdAt: parseTimestamp(data['createdAt']),
     );
   }

@@ -66,11 +66,11 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
         if (compressed != null) {
           setState(() {
             _attachedBytes = compressed;
-            _attachedFileName = 'photo_\.jpg';
+            _attachedFileName = 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
             _isVideo = false;
           });
-          return;
         }
+        return;
       }
       file = await picker.pickVideo(source: ImageSource.gallery);
       if (file == null) return;
@@ -128,13 +128,24 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
             _attachedBytes!,
             SettableMetadata(contentType: mimeType),
           );
-          final snap = await uploadTask.timeout(const Duration(milliseconds: 3200));
+          final snap = await uploadTask.timeout(_isVideo ? const Duration(seconds: 25) : const Duration(seconds: 10));
           mediaUrl = await snap.ref.getDownloadURL();
         } catch (storageError) {
           debugPrint('Storage upload error: $storageError');
           // Fallback: If image and under 800KB, embed data URI so media is never lost
           if (!_isVideo && _attachedBytes != null && _attachedBytes!.lengthInBytes <= 800 * 1024) {
             mediaUrl = 'data:image/jpeg;base64,${base64Encode(_attachedBytes!)}';
+          } else {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Media upload failed (${_isVideo ? "video too large or timed out" : "network error"}). Please try again.'),
+                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+            return;
           }
         }
       }
@@ -604,6 +615,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                             Expanded(
                               child: ElevatedButton.icon(
                                 onPressed: () async {
+                                  final messenger = ScaffoldMessenger.of(context);
+                                  final router = GoRouter.of(context);
                                   Navigator.of(ctx).pop();
                                   final authState = ref.read(authStateProvider);
                                   final senderId = authState.value?.uid ?? 'guest';
@@ -650,26 +663,24 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                                       starterMessage: '✋ High-Five from $senderName (@$senderUsername)! Crushing it in $sport! Keep pushing! 🔥',
                                       starterSenderId: senderId,
                                     );
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text("✋ High-Five & decorated message sent to $name's inbox! 🚀"),
-                                          backgroundColor: const Color(0xFF10B981),
-                                          behavior: SnackBarBehavior.floating,
-                                          action: SnackBarAction(
-                                            label: 'View Chat',
-                                            textColor: Colors.black,
-                                            onPressed: () => context.push('/chat/$chatId'),
-                                          ),
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text("✋ High-Five & decorated message sent to $name's inbox! 🚀"),
+                                        backgroundColor: const Color(0xFF10B981),
+                                        behavior: SnackBarBehavior.floating,
+                                        action: SnackBarAction(
+                                          label: 'View Chat',
+                                          textColor: Colors.black,
+                                          onPressed: () => router.push('/chat/$chatId'),
                                         ),
-                                      );
-                                    }
+                                      ),
+                                    );
                                   } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('High-five sent to $name! ✋')),
-                                      );
-                                    }
+                                    if (!mounted) return;
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text('High-five sent to $name! ✋')),
+                                    );
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(
@@ -808,7 +819,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                                       const Icon(Icons.people_alt_rounded, color: Colors.white, size: 12),
                                       const SizedBox(width: 4),
                                       Text(
-                                        '520+ Online',
+                                        'Live Feed',
                                         style: AppTextStyles.captionXs.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                                       ),
                                     ],
@@ -875,71 +886,6 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                                 ),
                               ),
                             ],
-                            _buildStoryBubble(
-                              name: 'Coach Vikram',
-                              sport: 'Football',
-                              image: 'assets/avatars/coach_trainer.jpg',
-                              hasUnseen: true,
-                              onTap: () => _openStoryDialog(
-                                'Coach Vikram',
-                                'Football Drill',
-                                'assets/images/sports/football_action.jpeg',
-                                'Speed ladder & cone drills session this evening at Balewadi Turf! ⚽🔥',
-                                recipientId: 'coach_vikram',
-                              ),
-                            ),
-                            _buildStoryBubble(
-                              name: 'Ananya S.',
-                              sport: 'Badminton',
-                              image: 'assets/avatars/athlete_sprinter.jpg',
-                              hasUnseen: true,
-                              onTap: () => _openStoryDialog(
-                                'Ananya S.',
-                                'Badminton',
-                                'assets/images/sports/badminton_smash.jpg',
-                                'Working on overhead smash angles. 3 sets down, feeling explosive! 🏸⚡',
-                                recipientId: 'ananya_s',
-                              ),
-                            ),
-                            _buildStoryBubble(
-                              name: 'Coach Rahul',
-                              sport: 'Tennis',
-                              image: 'assets/avatars/coach_experienced.jpg',
-                              hasUnseen: false,
-                              onTap: () => _openStoryDialog(
-                                'Coach Rahul',
-                                'Tennis Pro',
-                                'assets/images/sports/tennis_racket.jpg',
-                                'Grip tension & string elasticity testing for National Open.',
-                                recipientId: 'coach_rahul',
-                              ),
-                            ),
-                            _buildStoryBubble(
-                              name: 'Aman K.',
-                              sport: 'Basketball',
-                              image: 'assets/avatars/athlete_youth.jpg',
-                              hasUnseen: true,
-                              onTap: () => _openStoryDialog(
-                                'Aman K.',
-                                'Basketball',
-                                'assets/images/sports/basketball_hoop.webp',
-                                'Sunset shooting practice. 80/100 from beyond the arc! 🏀',
-                                recipientId: 'aman_k',
-                              ),
-                            ),
-                            _buildStoryBubble(
-                              name: 'Sports Hub',
-                              sport: 'Academy',
-                              image: 'assets/backgrounds/stadium_floodlights.jpg',
-                              hasUnseen: true,
-                              onTap: () => _openStoryDialog(
-                                'Sports Hub',
-                                'Weekend Tourney',
-                                'assets/backgrounds/stadium_floodlights.jpg',
-                                'Box Cricket & Turf Football Weekend registrations closing tonight!',
-                                recipientId: 'sports_hub_academy',
-                              ),
-                            ),
                           ],
                         );
                       },
@@ -1163,98 +1109,107 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                       const Divider(height: 1),
                       const SizedBox(height: 8),
                       // Responsive Action Bar
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 8,
                         children: [
-                          // Sport Tag Selector
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _postingSport,
-                                isDense: true,
-                                icon: const Icon(Icons.arrow_drop_down, size: 16),
-                                dropdownColor: isDark ? const Color(0xFF131D31) : Colors.white,
-                                style: TextStyle(
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              // Sport Tag Selector
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                items: _sportsList.where((s) => s != 'All').map((sport) {
-                                  return DropdownMenuItem(
-                                    value: sport,
-                                    child: Text(sport),
-                                  );
-                                }).toList(),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _postingSport = val);
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          // Media attach icons (<500KB)
-                          IconButton(
-                            tooltip: 'Attach Photo (<500KB)',
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                            icon: Icon(Icons.photo_camera_outlined, size: 18, color: isDark ? Colors.white70 : Colors.black87),
-                            onPressed: () => _pickAttachment(isVideo: false),
-                          ),
-                          IconButton(
-                            tooltip: 'Attach Video (<500KB)',
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                            icon: Icon(Icons.videocam_outlined, size: 20, color: isDark ? Colors.white70 : Colors.black87),
-                            onPressed: () => _pickAttachment(isVideo: true),
-                          ),
-                          // Pickup Match Toggle
-                          GestureDetector(
-                            onTap: () => setState(() => _isMatchInvite = !_isMatchInvite),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _isMatchInvite
-                                    ? const Color(0xFFFF4D00).withValues(alpha: 0.15)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                border: _isMatchInvite ? Border.all(color: const Color(0xFFFF4D00)) : null,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.sports_score_rounded,
-                                    size: 14,
-                                    color: _isMatchInvite ? const Color(0xFFFF4D00) : Colors.grey,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'Invite',
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _postingSport,
+                                    isDense: true,
+                                    icon: const Icon(Icons.arrow_drop_down, size: 16),
+                                    dropdownColor: isDark ? const Color(0xFF131D31) : Colors.white,
                                     style: TextStyle(
+                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: _isMatchInvite ? const Color(0xFFFF4D00) : (isDark ? Colors.white60 : Colors.black54),
                                     ),
+                                    items: _sportsList.where((s) => s != 'All').map((sport) {
+                                      return DropdownMenuItem(
+                                        value: sport,
+                                        child: Text(sport),
+                                      );
+                                    }).toList(),
+                                    onChanged: (val) {
+                                      if (val != null) setState(() => _postingSport = val);
+                                    },
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
+                              // Media attach icons
+                              IconButton(
+                                tooltip: 'Attach Photo',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: Icon(Icons.photo_camera_outlined, size: 18, color: isDark ? Colors.white70 : Colors.black87),
+                                onPressed: () => _pickAttachment(isVideo: false),
+                              ),
+                              IconButton(
+                                tooltip: 'Attach Video (<25MB)',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: Icon(Icons.videocam_outlined, size: 20, color: isDark ? Colors.white70 : Colors.black87),
+                                onPressed: () => _pickAttachment(isVideo: true),
+                              ),
+                              // Pickup Match Toggle
+                              GestureDetector(
+                                onTap: () => setState(() => _isMatchInvite = !_isMatchInvite),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: _isMatchInvite
+                                        ? const Color(0xFFFF4D00).withValues(alpha: 0.15)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: _isMatchInvite ? Border.all(color: const Color(0xFFFF4D00)) : null,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.sports_score_rounded,
+                                        size: 14,
+                                        color: _isMatchInvite ? const Color(0xFFFF4D00) : Colors.grey,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'Invite',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isMatchInvite ? const Color(0xFFFF4D00) : (isDark ? Colors.white60 : Colors.black54),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const Spacer(),
                           // Post Button (compact and clean, impossible to overflow)
                           ElevatedButton(
                             onPressed: (_isPosting || currentUserId == null)
                                 ? null
                                 : () => _createPost(currentUserId, authorName, authorRole, authorAvatar),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFCCFF00),
-                              foregroundColor: Colors.black,
+                              backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                              foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                               elevation: 0,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1372,6 +1327,24 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                             isDark: isDark,
                             onLike: () => _toggleLike(post, currentUserId),
                             onComment: () => _openComments(post, currentUserId, authorName, authorAvatar),
+                            onJoinMatch: currentUserId != null && post.authorId != currentUserId
+                                ? () async {
+                                    try {
+                                      final chatId = await ref
+                                          .read(chatServiceProvider)
+                                          .getOrCreateDirectChat(currentUserId, post.authorId);
+                                      if (context.mounted) {
+                                        context.push('/chat/$chatId', extra: post.authorId);
+                                      }
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Could not open match chat: $e'), backgroundColor: Colors.red),
+                                        );
+                                      }
+                                    }
+                                  }
+                                : null,
                             onDelete: () => _confirmDeletePost(post),
                           ).animate().fadeIn(delay: (index * 40).ms).slideY(begin: 0.04, end: 0);
                         },
@@ -1599,7 +1572,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                                 contentType: 'image/jpeg',
                               );
                             } catch (_) {
-                              mediaUrl = 'data:image/jpeg;base64,' + base64Encode(storyImageBytes!);
+                              mediaUrl = 'data:image/jpeg;base64,${base64Encode(storyImageBytes!)}';
                             }
                           }
 
@@ -1623,7 +1596,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text('⚡ Story posted to Community Reel!'),
-                                backgroundColor: const Color(0xFF10B981),
+                                backgroundColor: Color(0xFF10B981),
                                 behavior: SnackBarBehavior.floating,
                               ),
                             );
@@ -1632,7 +1605,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                           if (bCtx.mounted) {
                             setModalState(() => isSubmitting = false);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Failed to post story: ' + e.toString())),
+                              SnackBar(content: Text('Failed to post story: $e')),
                             );
                           }
                         }
@@ -1719,6 +1692,7 @@ class _AthleticPostCard extends StatelessWidget {
   final bool isDark;
   final VoidCallback onLike;
   final VoidCallback onComment;
+  final VoidCallback? onJoinMatch;
   final VoidCallback? onDelete;
 
   const _AthleticPostCard({
@@ -1728,6 +1702,7 @@ class _AthleticPostCard extends StatelessWidget {
     required this.isDark,
     required this.onLike,
     required this.onComment,
+    this.onJoinMatch,
     this.onDelete,
   });
 
@@ -1802,26 +1777,27 @@ class _AthleticPostCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
-                            Flexible(
-                              child: Text(
-                                post.authorName,
-                                style: TextStyle(
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                            Text(
+                              post.authorName,
+                              style: TextStyle(
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: post.authorRole.toLowerCase() == 'coach'
                                     ? Colors.blue.withValues(alpha: 0.15)
-                                    : const Color(0xFFCCFF00).withValues(alpha: 0.18),
+                                    : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary).withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -1829,14 +1805,13 @@ class _AthleticPostCard extends StatelessWidget {
                                 style: TextStyle(
                                   color: post.authorRole.toLowerCase() == 'coach'
                                       ? Colors.blue
-                                      : (isDark ? const Color(0xFFCCFF00) : const Color(0xFF15803D)),
+                                      : (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary),
                                   fontWeight: FontWeight.w800,
                                   fontSize: 9,
                                 ),
                               ),
                             ),
                             if (post.authorCertificateBadge != null) ...[
-                              const SizedBox(width: 4),
                               Tooltip(
                                 message: post.authorCertificateTitle ?? 'Prestige Athlete',
                                 child: Container(
@@ -2041,18 +2016,26 @@ class _AthleticPostCard extends StatelessWidget {
                       ElevatedButton(
                         onPressed: () {
                           HapticFeedback.mediumImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Joined match group! Chat opened.')),
-                          );
+                          if (onJoinMatch != null) {
+                            onJoinMatch!();
+                          } else {
+                            Clipboard.setData(ClipboardData(text: '${post.authorName} match invite: "${post.content}"'));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Match invite details copied to share!')),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFCCFF00),
-                          foregroundColor: Colors.black,
+                          backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                          foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           elevation: 0,
                         ),
-                        child: const Text('JOIN MATCH', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                        child: Text(
+                          onJoinMatch != null ? 'MESSAGE HOST' : 'SHARE INVITE',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                        ),
                       ),
                     ],
                   ),
@@ -2195,7 +2178,13 @@ class _CommentsSheetState extends State<_CommentsSheet> {
       });
 
       _commentCtrl.clear();
-    } catch (_) {} finally {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to post comment: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
       if (mounted) setState(() => _isSending = false);
     }
   }

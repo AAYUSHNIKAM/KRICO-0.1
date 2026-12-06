@@ -20,15 +20,71 @@ class AuthService {
     required String password,
   }) async {
     final credential = await _auth.signInWithEmailAndPassword(email: email, password: password);
-    await _firestore.collection('users').doc(credential.user!.uid).update({
+    final uid = credential.user!.uid;
+    final userDoc = await _firestore.collection('users').doc(uid).get();
+    if (userDoc.exists && userDoc.data()?['isActive'] == false) {
+      await _auth.signOut();
+      throw FirebaseAuthException(
+        code: 'user-disabled',
+        message: 'This account has been deactivated. Please contact support.',
+      );
+    }
+    await _firestore.collection('users').doc(uid).set({
       'lastLoginAt': FieldValue.serverTimestamp(),
-    });
+    }, SetOptions(merge: true));
     return credential;
   }
 
   Future<UserCredential> signInWithGoogle() async {
     final googleProvider = GoogleAuthProvider();
-    return _auth.signInWithProvider(googleProvider);
+    final credential = await _auth.signInWithProvider(googleProvider);
+    final firebaseUser = credential.user;
+    if (firebaseUser != null) {
+      final userRef = _firestore.collection('users').doc(firebaseUser.uid);
+      final userDoc = await userRef.get();
+      if (!userDoc.exists) {
+        final name = (firebaseUser.displayName ?? '').trim().isNotEmpty
+            ? firebaseUser.displayName!.trim()
+            : 'KRICO Athlete';
+        final email = firebaseUser.email ?? '';
+        final user = UserModel(
+          uid: firebaseUser.uid,
+          email: email,
+          name: name,
+          phone: firebaseUser.phoneNumber ?? '',
+          role: UserRole.player,
+          photoUrl: firebaseUser.photoURL,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+        await userRef.set({
+          ...user.toMap(),
+          'isProfileComplete': true,
+        });
+        await _firestore.collection('players').doc(firebaseUser.uid).set({
+          'playerId': firebaseUser.uid,
+          'parentId': '',
+          'name': name,
+          if (firebaseUser.photoURL != null) 'avatarUrl': firebaseUser.photoURL,
+          'points': 0,
+          'rank': 0,
+          'championshipWins': 0,
+          'tournamentPoints': 0,
+          'level': LevelModel.getLevel(0).title,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } else if (userDoc.data()?['isActive'] == false) {
+        await _auth.signOut();
+        throw FirebaseAuthException(
+          code: 'user-disabled',
+          message: 'This account has been deactivated. Please contact support.',
+        );
+      } else {
+        await userRef.update({'lastLoginAt': FieldValue.serverTimestamp()});
+      }
+    }
+    return credential;
   }
 
   Future<UserCredential> signUp({
@@ -63,11 +119,12 @@ class AuthService {
 
     await _firestore.collection('users').doc(uid).set({
       ...user.toMap(),
-      if (sports != null && sports.isNotEmpty) 'sports': sports,
-      if (specialization != null) 'specialization': specialization,
-      if (experience != null) 'experience': experience,
-      if (hourlyRate != null) 'hourlyRate': hourlyRate,
-      if (bio != null) 'bio': bio,
+      'isProfileComplete': true,
+      'sports': ?(sports != null && sports.isNotEmpty ? sports : null),
+      'specialization': ?specialization,
+      'experience': ?experience,
+      'hourlyRate': ?hourlyRate,
+      'bio': ?bio,
     });
 
     if (role == UserRole.coach) {
@@ -86,7 +143,7 @@ class AuthService {
         'subscriptionTier': 'Starter',
         'rating': 5.0,
         'totalReviews': 0,
-        'isVerified': true,
+        'isVerified': false,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -195,12 +252,31 @@ class AuthService {
     await user.reauthenticateWithCredential(cred);
 
     final uid = user.uid;
+    final batch = _firestore.batch();
+    for (final col in ['users', 'players', 'coaches', 'academies', 'availability']) {
+      batch.delete(_firestore.collection(col).doc(uid));
+    }
+
+    // Clean up associated user records without failing if empty
+    Future<void> deleteMatches(String collection, String field) async {
+      try {
+        final snap = await _firestore.collection(collection).where(field, isEqualTo: uid).get();
+        for (final doc in snap.docs) {
+          batch.delete(doc.reference);
+        }
+      } catch (_) {}
+    }
+
     await Future.wait([
-      _firestore.collection('users').doc(uid).delete(),
-      _firestore.collection('players').doc(uid).delete(),
-      _firestore.collection('coaches').doc(uid).delete(),
-      _firestore.collection('academies').doc(uid).delete(),
+      deleteMatches('notifications', 'userId'),
+      deleteMatches('follows', 'followerId'),
+      deleteMatches('follows', 'followedId'),
+      deleteMatches('coachMilestones', 'coachId'),
+      deleteMatches('family_invites', 'parentId'),
+      deleteMatches('availability', 'coachId'),
     ]);
+
+    await batch.commit();
     try {
       await _storage.ref('profile_photos/$uid').delete();
     } catch (_) {
@@ -220,9 +296,18 @@ class AuthService {
     required String discount,
     required String eligibility,
   }) async {
-    await _firestore.collection('coupons').add({
-      'code': code.toUpperCase(),
+    final normalizedCode = code.trim().toUpperCase();
+    final isPercent = discount.contains('%');
+    final numericMatch = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(discount);
+    final numericValue = numericMatch != null
+        ? (double.tryParse(numericMatch.group(1)!) ?? 50.0)
+        : 50.0;
+
+    await _firestore.collection('coupons').doc(normalizedCode).set({
+      'code': normalizedCode,
       'discount': discount,
+      'type': isPercent ? 'percentage' : 'flat',
+      'value': numericValue,
       'eligibility': eligibility,
       'status': 'Active',
       'isActive': true,
@@ -235,6 +320,10 @@ class AuthService {
       'isActive': isActive,
       'status': isActive ? 'Active' : 'Expired',
     });
+  }
+
+  Future<void> deleteCoupon(String couponId) async {
+    await _firestore.collection('coupons').doc(couponId).delete();
   }
 
   // --- Admin Task Management ---

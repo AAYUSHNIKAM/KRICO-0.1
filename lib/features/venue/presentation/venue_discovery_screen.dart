@@ -234,89 +234,107 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(SpacingScale.s16, SpacingScale.s12, SpacingScale.s16, SpacingScale.s8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SportFilterBar(
-                              padding: EdgeInsets.zero,
-                              sports: _sports,
-                              selectedSport: _selectedSport,
-                              onSelected: (sport) => setState(() => _selectedSport = sport),
-                            ),
-                          ),
-                          const SizedBox(width: SpacingScale.s8),
-                          // City Filter Popup
-                          PopupMenuButton<String>(
-                            tooltip: 'Filter City',
-                            initialValue: _selectedCity,
-                            onSelected: (c) => setState(() => _selectedCity = c),
-                            color: isDark ? AppColors.card : AppColors.lightCard,
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
-                            child: Container(
-                              height: 38,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: colors.surfaceSecondary,
-                                borderRadius: AppRadius.brLg,
-                                border: Border.all(color: _selectedCity != 'All Locations' ? colors.primary : colors.border),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final sportFilter = SportFilterBar(
+                            padding: EdgeInsets.zero,
+                            sports: _sports,
+                            selectedSport: _selectedSport,
+                            onSelected: (sport) => setState(() => _selectedSport = sport),
+                          );
+                          final cityAndViewControls = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PopupMenuButton<String>(
+                                tooltip: 'Filter City',
+                                initialValue: _selectedCity,
+                                onSelected: (c) => setState(() => _selectedCity = c),
+                                color: isDark ? AppColors.card : AppColors.lightCard,
+                                shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                                child: Container(
+                                  height: 38,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceSecondary,
+                                    borderRadius: AppRadius.brLg,
+                                    border: Border.all(color: _selectedCity != 'All Locations' ? colors.primary : colors.border),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.location_on_rounded, size: 16, color: _selectedCity != 'All Locations' ? colors.primary : colors.textSecondary),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _selectedCity == 'All Locations' ? 'City' : _selectedCity,
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: _selectedCity != 'All Locations' ? colors.primary : colors.textSecondary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                                    ],
+                                  ),
+                                ),
+                                itemBuilder: (context) => [
+                                  'All Locations',
+                                  ...AppConstants.majorCities,
+                                ].map((city) => PopupMenuItem(
+                                  value: city,
+                                  child: Text(city, style: TextStyle(fontWeight: _selectedCity == city ? FontWeight.bold : FontWeight.normal)),
+                                )).toList(),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.location_on_rounded, size: 16, color: _selectedCity != 'All Locations' ? colors.primary : colors.textSecondary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _selectedCity == 'All Locations' ? 'City' : _selectedCity,
-                                    style: AppTextStyles.caption.copyWith(
-                                      color: _selectedCity != 'All Locations' ? colors.primary : colors.textSecondary,
-                                      fontWeight: FontWeight.w600,
+                              const SizedBox(width: SpacingScale.s8),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceSecondary,
+                                  borderRadius: AppRadius.brLg,
+                                  border: Border.all(color: colors.border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.view_list_rounded,
+                                        size: 20,
+                                        color: _viewMode == VenueViewMode.list ? colors.primary : colors.textTertiary,
+                                      ),
+                                      tooltip: 'List View',
+                                      onPressed: () => setState(() => _viewMode = VenueViewMode.list),
                                     ),
-                                  ),
-                                  const Icon(Icons.arrow_drop_down_rounded, size: 18),
-                                ],
+                                    Container(width: 1, height: 20, color: colors.border),
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.map_rounded,
+                                        size: 20,
+                                        color: _viewMode == VenueViewMode.map ? colors.primary : colors.textTertiary,
+                                      ),
+                                      tooltip: 'Map View',
+                                      onPressed: () => setState(() => _viewMode = VenueViewMode.map),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            itemBuilder: (context) => [
-                              'All Locations',
-                              ...AppConstants.majorCities,
-                            ].map((city) => PopupMenuItem(
-                              value: city,
-                              child: Text(city, style: TextStyle(fontWeight: _selectedCity == city ? FontWeight.bold : FontWeight.normal)),
-                            )).toList(),
-                          ),
-                          const SizedBox(width: SpacingScale.s8),
-                          // View Mode Toggle (List / Map)
-                          Container(
-                            decoration: BoxDecoration(
-                              color: colors.surfaceSecondary,
-                              borderRadius: AppRadius.brLg,
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Row(
+                            ],
+                          );
+                          if (constraints.maxWidth < 520) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.view_list_rounded,
-                                    size: 20,
-                                    color: _viewMode == VenueViewMode.list ? colors.primary : colors.textTertiary,
-                                  ),
-                                  tooltip: 'List View',
-                                  onPressed: () => setState(() => _viewMode = VenueViewMode.list),
-                                ),
-                                Container(width: 1, height: 20, color: colors.border),
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.map_rounded,
-                                    size: 20,
-                                    color: _viewMode == VenueViewMode.map ? colors.primary : colors.textTertiary,
-                                  ),
-                                  tooltip: 'Map View',
-                                  onPressed: () => setState(() => _viewMode = VenueViewMode.map),
-                                ),
+                                sportFilter,
+                                const SizedBox(height: SpacingScale.s8),
+                                Align(alignment: Alignment.centerRight, child: cityAndViewControls),
                               ],
-                            ),
-                          ),
-                        ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: sportFilter),
+                              const SizedBox(width: SpacingScale.s8),
+                              cityAndViewControls,
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -345,7 +363,25 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                               left: SpacingScale.s16,
                               right: SpacingScale.s16,
                               bottom: SpacingScale.s20,
-                              child: _buildVenueCard(_selectedMapVenue!, isDark, compact: false),
+                              child: Stack(
+                                children: [
+                                  _buildVenueCard(_selectedMapVenue!, isDark, compact: false),
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: Colors.black.withValues(alpha: 0.65),
+                                      child: IconButton(
+                                        padding: EdgeInsets.zero,
+                                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
+                                        tooltip: 'Close venue card',
+                                        onPressed: () => setState(() => _selectedMapVenue = null),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                         ],
                       ),
@@ -402,11 +438,14 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: SpacingScale.s12),
                                 child: Row(
-                                  children: rowVenues
-                                      .map((v) => Expanded(
-                                            child: _buildVenueCard(v, isDark, compact: true),
-                                          ))
-                                      .toList(),
+                                  children: [
+                                    for (final v in rowVenues)
+                                      Expanded(
+                                        child: _buildVenueCard(v, isDark, compact: true),
+                                      ),
+                                    for (int pad = rowVenues.length; pad < itemsPerRow; pad++)
+                                      const Expanded(child: SizedBox.shrink()),
+                                  ],
                                 ),
                               );
                             },
@@ -492,33 +531,34 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white24),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.star_rounded, size: 14, color: Color(0xFFCCFF00)),
-                          const SizedBox(width: 4),
-                          Text(
-                            venue.rating > 0 ? venue.rating.toStringAsFixed(1) : '4.8',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                  if (venue.rating > 0)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFCCFF00)),
+                            const SizedBox(width: 4),
+                            Text(
+                              venue.rating.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   if (venue.pricePerHour != null)
                     Positioned(
                       top: 12,
@@ -622,12 +662,16 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          color: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text(
-                          'Open Today',
-                          style: TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+                        child: Text(
+                          'Bookable',
+                          style: TextStyle(
+                            color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],
@@ -674,7 +718,7 @@ class _VenueDiscoveryScreenState extends ConsumerState<VenueDiscoveryScreen> {
                       const Spacer(),
                       ElevatedButton.icon(
                         onPressed: () => context.push(
-                          '${AppRoutes.venueBooking}?venueId=${venue.venueId}',
+                          AppRoutes.venueBooking.replaceFirst(':id', venue.venueId),
                           extra: venue,
                         ),
                         style: ElevatedButton.styleFrom(

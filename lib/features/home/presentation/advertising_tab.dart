@@ -275,8 +275,8 @@ class AdvertisingTab extends ConsumerWidget {
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: [
-                                      AppColors.primary,
-                                      AppColors.cyan.withValues(alpha: 0.6),
+                                      isDark ? AppColors.primary : AppColors.lightPrimary,
+                                      (isDark ? AppColors.cyan : AppColors.cyanDark).withValues(alpha: 0.7),
                                     ],
                                   ),
                                   borderRadius: AppRadius.brLg,
@@ -306,13 +306,13 @@ class AdvertisingTab extends ConsumerWidget {
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: AppColors.cyan.withValues(alpha: 0.1),
+                                            color: (isDark ? AppColors.cyan : AppColors.cyanDark).withValues(alpha: 0.12),
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
                                             type,
                                             style: AppTextStyles.captionXs.copyWith(
-                                              color: AppColors.cyan,
+                                              color: isDark ? AppColors.cyan : AppColors.cyanDark,
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -320,7 +320,7 @@ class AdvertisingTab extends ConsumerWidget {
                                         Text(
                                           'Budget: ₹$budget',
                                           style: AppTextStyles.caption.copyWith(
-                                            color: AppColors.volt,
+                                            color: isDark ? AppColors.volt : AppColors.lightPrimary,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
@@ -333,9 +333,11 @@ class AdvertisingTab extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: AppColors.emerald.withValues(alpha: 0.12),
+                                  color: (status.toLowerCase() == 'active' ? AppColors.emerald : AppColors.warning).withValues(alpha: 0.12),
                                   borderRadius: AppRadius.brFull,
-                                  border: Border.all(color: AppColors.emerald.withValues(alpha: 0.3)),
+                                  border: Border.all(
+                                    color: (status.toLowerCase() == 'active' ? AppColors.emerald : AppColors.warning).withValues(alpha: 0.3),
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -343,22 +345,64 @@ class AdvertisingTab extends ConsumerWidget {
                                     Container(
                                       width: 6,
                                       height: 6,
-                                      decoration: const BoxDecoration(
+                                      decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: AppColors.emerald,
+                                        color: status.toLowerCase() == 'active' ? AppColors.emerald : AppColors.warning,
                                       ),
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
                                       status.toUpperCase(),
                                       style: AppTextStyles.captionXs.copyWith(
-                                        color: AppColors.emerald,
+                                        color: status.toLowerCase() == 'active' ? AppColors.emerald : AppColors.warning,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: 0.5,
                                       ),
                                     ),
                                   ],
                                 ),
+                              ),
+                              PopupMenuButton<String>(
+                                icon: Icon(
+                                  Icons.more_vert_rounded,
+                                  size: 18,
+                                  color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary,
+                                ),
+                                onSelected: (action) async {
+                                  if (action == 'toggle') {
+                                    await ref.read(academyServiceProvider).toggleCampaignStatus(doc.id, status);
+                                  } else if (action == 'delete') {
+                                    final confirmed = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+                                        title: Text('Delete Campaign?', style: TextStyle(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                                        content: Text('Delete "$name"?', style: TextStyle(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                          ElevatedButton(
+                                            onPressed: () => Navigator.pop(ctx, true),
+                                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+                                            child: const Text('Delete'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed == true) {
+                                      await ref.read(academyServiceProvider).deleteCampaign(doc.id);
+                                    }
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'toggle',
+                                    child: Text(status.toLowerCase() == 'active' ? 'Pause Campaign' : 'Resume Campaign'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Delete Campaign', style: TextStyle(color: AppColors.danger)),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -549,10 +593,10 @@ class AdvertisingTab extends ConsumerWidget {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.volt.withValues(alpha: 0.15),
+                            color: (isDark ? AppColors.volt : AppColors.lightPrimary).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.campaign_rounded, color: AppColors.volt, size: 20),
+                          child: Icon(Icons.campaign_rounded, color: isDark ? AppColors.volt : AppColors.lightPrimary, size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -673,7 +717,7 @@ class AdvertisingTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         hintText: 'e.g. 5000',
                         prefixText: '₹ ',
-                        prefixStyle: const TextStyle(color: AppColors.volt, fontWeight: FontWeight.bold),
+                        prefixStyle: TextStyle(color: isDark ? AppColors.volt : AppColors.lightPrimary, fontWeight: FontWeight.bold),
                         hintStyle: TextStyle(
                           color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
                           fontSize: 13,
@@ -725,25 +769,36 @@ class AdvertisingTab extends ConsumerWidget {
                           child: MouseRegion(
                             cursor: SystemMouseCursors.click,
                             child: GestureDetector(
-                              onTap: () {
-                                if (nameController.text.isNotEmpty && budgetController.text.isNotEmpty) {
-                                  service.createCampaign(
+                              onTap: () async {
+                                final budget = double.tryParse(budgetController.text.trim()) ?? -1;
+                                if (nameController.text.trim().isEmpty || budget <= 0) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Please enter a campaign name and a valid positive budget.'),
+                                      backgroundColor: AppColors.danger,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                try {
+                                  await service.createCampaign(
                                     academyId: academyId,
                                     name: nameController.text.trim(),
-                                    budget: double.tryParse(budgetController.text) ?? 0,
+                                    budget: budget,
                                     type: selectedType,
                                   );
                                   // Notify followers of this academy
                                   FirebaseFirestore.instance
-                                      .collection('users')
-                                      .doc(academyId)
-                                      .collection('followers')
+                                      .collection('follows')
+                                      .where('followedId', isEqualTo: academyId)
                                       .limit(50)
                                       .get()
                                       .then((snap) {
                                     for (final doc in snap.docs) {
+                                      final followerId = doc.data()['followerId'] as String?;
+                                      if (followerId == null || followerId.isEmpty) continue;
                                       ref.read(notificationServiceProvider).createNotification(
-                                        userId: doc.id,
+                                        userId: followerId,
                                         title: 'Academy Announcement',
                                         body: 'New campaign: "${nameController.text.trim()}" ($selectedType)',
                                         type: 'campaign',
@@ -751,25 +806,34 @@ class AdvertisingTab extends ConsumerWidget {
                                       );
                                     }
                                   }).catchError((_) {});
-                                  Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Campaign "${nameController.text}" initialized!'),
-                                      backgroundColor: AppColors.success,
-                                    ),
-                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Campaign "${nameController.text.trim()}" initialized!'),
+                                        backgroundColor: AppColors.success,
+                                      ),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to initialize campaign: $e'),
+                                        backgroundColor: AppColors.danger,
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [AppColors.volt, Color(0xFF99E600)],
-                                  ),
+                                  color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                                   borderRadius: AppRadius.brXl,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: AppColors.volt.withValues(alpha: 0.3),
+                                      color: (isDark ? AppColors.heroDarkCta : AppColors.heroLightCta).withValues(alpha: 0.25),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -778,12 +842,12 @@ class AdvertisingTab extends ConsumerWidget {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(Icons.rocket_launch_rounded, size: 16, color: Color(0xFF0F172A)),
+                                    Icon(Icons.rocket_launch_rounded, size: 16, color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText),
                                     const SizedBox(width: 8),
                                     Text(
                                       'Launch Campaign',
                                       style: AppTextStyles.buttonLg.copyWith(
-                                        color: const Color(0xFF0F172A),
+                                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),

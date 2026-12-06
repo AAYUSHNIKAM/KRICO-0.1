@@ -13,13 +13,21 @@ class BookingEntry {
     'booked' || 'pending' => 'Awaiting coach confirmation',
     'confirmed' => 'Confirmed',
     'scheduled' => 'Scheduled',
-    'checked_in' => 'In progress',
+    'checked_in' || 'in_progress' => 'In progress',
+    'weather_delayed' => 'Weather delayed (Reschedule)',
+    'substitute_requested' => 'Substitute coach proposed',
     'completed' => 'Completed',
-    'cancelled' => 'Cancelled',
+    'cancelled' || 'cancelled_by_coach' || 'cancelled_by_player' => 'Cancelled',
     'rejected' => 'Declined',
     _ => 'Status unavailable',
   };
-  bool get isClosed => const ['completed', 'cancelled', 'rejected'].contains(status);
+  bool get isClosed => const [
+    'completed',
+    'cancelled',
+    'cancelled_by_coach',
+    'cancelled_by_player',
+    'rejected',
+  ].contains(status);
   bool matches(BookingFilter filter, DateTime now) => switch (filter) {
     BookingFilter.all => true,
     BookingFilter.requests => !isClosed && const ['booked', 'pending'].contains(status),

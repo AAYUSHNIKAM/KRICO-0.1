@@ -12,6 +12,7 @@ import '../../../../../design_system/radius/radius.dart';
 import '../../../../../design_system/responsive/responsive_helpers.dart';
 import '../../../../../design_system/widgets/buttons/primary_button.dart';
 import '../../../../../design_system/widgets/buttons/button_types.dart';
+import '../../../../../providers/booking_providers.dart';
 import '../../../../../services/providers.dart';
 import 'dashboard_loading.dart';
 import 'dashboard_empty_state.dart';
@@ -105,7 +106,7 @@ class _SessionCard extends ConsumerWidget {
     final sport = sessionData['sport'] as String? ?? 'Session';
     final ts = sessionData['dateTime'] as Timestamp?;
     final timeStr = ts != null ? DateFormat('MMM d, h:mm a').format(ts.toDate()) : 'TBD';
-    final price = (sessionData['price'] as num?)?.toDouble() ?? 0;
+    final price = ((sessionData['amount'] ?? sessionData['price']) as num?)?.toDouble() ?? 0;
     final title = sessionData['title'] as String? ?? sport;
     final color = _getSportColor(sport);
     final icon = _getSportIcon(sport);
@@ -212,9 +213,10 @@ class _SessionCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: SpacingScale.s20),
-            _actionTile(ctx, Icons.videocam_rounded, 'Start Video Analysis', () {
+            _actionTile(ctx, Icons.fact_check_rounded, 'Session Details & Pass', () {
               Navigator.pop(ctx);
-              context.push('/video-analysis');
+              final sid = (sessionData['id'] as String?) ?? (sessionData['sessionId'] as String?) ?? '';
+              if (sid.isNotEmpty) context.push('/session/$sid');
             }),
             _actionTile(ctx, Icons.message_rounded, 'Send Message', () async {
               Navigator.pop(ctx);
@@ -498,22 +500,11 @@ class _SessionCard extends ConsumerWidget {
               try {
                 final sessionId = (sessionData['id'] as String?) ?? (sessionData['sessionId'] as String?);
                 if (sessionId != null && sessionId.isNotEmpty) {
-                  await FirebaseFirestore.instance.collection('sessions').doc(sessionId).update({
-                    'status': 'cancelled',
-                    'cancelledBy': coachId,
-                    'cancelledAt': FieldValue.serverTimestamp(),
-                  });
-
-                  final playerId = sessionData['playerId'] as String?;
-                  if (playerId != null && playerId.isNotEmpty) {
-                    await ref.read(notificationServiceProvider).createNotification(
-                      userId: playerId,
-                      title: 'Session Cancelled',
-                      body: 'Coach has cancelled your scheduled ${sessionData['sport'] ?? 'training'} session.',
-                      type: 'session_cancelled',
-                      refId: sessionId,
-                    );
-                  }
+                  await ref.read(bookingServiceProvider).cancelBookingByCoach(
+                    sessionId: sessionId,
+                    coachId: coachId,
+                    reason: 'Cancelled by coach from upcoming sessions',
+                  );
                 }
                 HapticFeedback.mediumImpact();
                 if (context.mounted) {

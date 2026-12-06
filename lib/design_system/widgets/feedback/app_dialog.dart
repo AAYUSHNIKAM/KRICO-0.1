@@ -81,10 +81,15 @@ class AppDialog extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: (iconColor ?? AppColors.primary).withValues(alpha: 0.1),
+                  color: (iconColor ?? (isDark ? AppColors.primary : AppColors.lightPrimary))
+                      .withValues(alpha: 0.12),
                   borderRadius: AppRadius.brXl2,
                 ),
-                child: Icon(icon, color: iconColor ?? AppColors.primary, size: 24),
+                child: Icon(
+                  icon,
+                  color: iconColor ?? (isDark ? AppColors.primary : AppColors.lightPrimary),
+                  size: 24,
+                ),
               ),
               SizedBox(height: SpacingScale.s16),
             ],
@@ -135,8 +140,19 @@ class AppDialog extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
                       backgroundColor: destructive
                           ? AppColors.danger
-                          : (confirmColor ?? AppColors.primary),
-                      foregroundColor: AppColors.textInverse,
+                          : (confirmColor ??
+                              (isDark ? AppColors.heroDarkCta : AppColors.heroLightCta)),
+                      foregroundColor: destructive
+                          ? Colors.white
+                          : (ThemeData.estimateBrightnessForColor(
+                                    confirmColor ??
+                                        (isDark
+                                            ? AppColors.heroDarkCta
+                                            : AppColors.heroLightCta),
+                                  ) ==
+                                  Brightness.dark
+                              ? Colors.white
+                              : AppColors.textInverse),
                       elevation: 0,
                     ),
                     child: Text(confirmLabel, style: AppTextStyles.button),

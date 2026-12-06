@@ -62,13 +62,17 @@ class AvailabilityService {
         final bookedSnap = results[1] as QuerySnapshot<Map<String, dynamic>>?;
         final coachDoc = results[2] as DocumentSnapshot<Map<String, dynamic>>?;
 
+        final hasConfiguredAvailability = snap != null && snap.docs.isNotEmpty;
+
         // 1. Process coach availability configurations
-        if (snap != null && snap.docs.isNotEmpty) {
+        if (hasConfiguredAvailability) {
           for (final doc in snap.docs) {
             final data = doc.data();
             final docDate = (data['date'] as Timestamp?)?.toDate();
             final isRecurring = data['isRecurring'] as bool? ?? false;
-            final recurringDays = (data['recurringDays'] as List<dynamic>?)?.cast<int>();
+            final recurringDays = (data['recurringDays'] as List<dynamic>?)
+                ?.map((e) => (e as num).toInt())
+                .toList();
 
             bool matches = false;
             if (docDate != null && DateUtils.isSameDay(docDate, targetDay)) {
@@ -78,7 +82,7 @@ class AvailabilityService {
             }
 
             if (matches) {
-              final slots = (data['timeSlots'] as List<dynamic>?)?.cast<String>() ?? [];
+              final slots = (data['timeSlots'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
               for (final s in slots) {
                 available.add(_standardizeSlot(s));
               }
@@ -86,14 +90,23 @@ class AvailabilityService {
           }
         }
 
-        // 2. Process booked sessions for collision detection
+        // 2. Process booked sessions for interval collision detection
+        final bookedIntervals = <({DateTime start, DateTime end})>[];
         if (bookedSnap != null && bookedSnap.docs.isNotEmpty) {
           for (final doc in bookedSnap.docs) {
             final data = doc.data();
             final dateTime = (data['dateTime'] as Timestamp?)?.toDate();
             if (dateTime != null && DateUtils.isSameDay(dateTime, targetDay)) {
-              final status = data['status'] as String? ?? '';
-              if (status != 'cancelled' && status != 'rejected') {
+              final status = (data['status'] as String? ?? '').toLowerCase();
+              if (status != 'cancelled' &&
+                  status != 'cancelled_by_coach' &&
+                  status != 'cancelled_by_player' &&
+                  status != 'rejected') {
+                final durMins = (data['durationMinutes'] as num?)?.toInt() ?? 60;
+                bookedIntervals.add((
+                  start: dateTime,
+                  end: dateTime.add(Duration(minutes: durMins)),
+                ));
                 bookedSlots.add(_formatToAmPm(dateTime.hour, dateTime.minute));
                 bookedSlots.add('${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}');
               }
@@ -105,25 +118,38 @@ class AvailabilityService {
         if (leadTimeHours == null && coachDoc != null && coachDoc.exists) {
           leadTimeHours = (coachDoc.data()?['leadTimeHours'] as num?)?.toInt() ?? 2;
         }
+
+        final effectiveLead = leadTimeHours ?? 2;
+        final now = DateTime.now();
+        final earliestAllowed = now.add(Duration(hours: effectiveLead));
+
+        // Only fall back to defaultSlots when the coach has never configured any availability at all.
+        final pool = hasConfiguredAvailability ? available.toList() : defaultSlots;
+        if (pool.isEmpty) return const [];
+
+        final filtered = pool.where((slot) {
+          if (bookedSlots.contains(slot)) return false;
+          final slotStart = _parseSlot(targetDay, slot);
+          if (!slotStart.isAfter(earliestAllowed)) return false;
+          final slotEnd = slotStart.add(const Duration(minutes: 60));
+          for (final interval in bookedIntervals) {
+            if (slotStart.isBefore(interval.end) && slotEnd.isAfter(interval.start)) {
+              return false;
+            }
+          }
+          return true;
+        }).toList();
+
+        filtered.sort((a, b) => _parseSlot(targetDay, a).compareTo(_parseSlot(targetDay, b)));
+        return filtered;
       }
     } catch (_) {
-      // In case of timeout or offline mode, proceed safely with defaults
+      // Fall through only on unexpected timeout/offline errors
     }
 
     final effectiveLead = leadTimeHours ?? 2;
-    final now = DateTime.now();
-    final earliestAllowed = now.add(Duration(hours: effectiveLead));
-
-    final pool = available.isNotEmpty ? available.toList() : defaultSlots;
-
-    final filtered = pool.where((slot) {
-      if (bookedSlots.contains(slot)) return false;
-      final parsed = _parseSlot(targetDay, slot);
-      return parsed.isAfter(earliestAllowed);
-    }).toList();
-
-    filtered.sort((a, b) => _parseSlot(targetDay, a).compareTo(_parseSlot(targetDay, b)));
-    return filtered.isNotEmpty ? filtered : defaultSlots;
+    final earliestAllowed = DateTime.now().add(Duration(hours: effectiveLead));
+    return defaultSlots.where((slot) => _parseSlot(targetDay, slot).isAfter(earliestAllowed)).toList();
   }
 
   Future<void> setAvailability({
@@ -175,11 +201,8 @@ class AvailabilityService {
 
   static bool isWithin24Hours(DateTime date, [String? timeSlot]) {
     DateTime targetDateTime;
-    if (timeSlot != null && timeSlot.contains(':')) {
-      final parts = timeSlot.split(':');
-      final hour = int.tryParse(parts[0]) ?? 0;
-      final minute = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-      targetDateTime = DateTime(date.year, date.month, date.day, hour, minute);
+    if (timeSlot != null && timeSlot.trim().isNotEmpty) {
+      targetDateTime = _parseSlot(DateTime(date.year, date.month, date.day), timeSlot);
     } else {
       targetDateTime = DateTime(date.year, date.month, date.day, 23, 59);
     }
@@ -261,6 +284,7 @@ class AvailabilityService {
     final maxDate = DateTime(now.year, now.month + monthsAhead, 0);
     final dates = <DateTime>{};
 
+    var hasAnyConfiguredDocs = false;
     try {
       if (coachId.trim().isNotEmpty) {
         final snap = await _firestore
@@ -268,13 +292,14 @@ class AvailabilityService {
             .where('coachId', isEqualTo: coachId)
             .get()
             .timeout(const Duration(seconds: 3));
+        hasAnyConfiguredDocs = snap.docs.isNotEmpty;
 
         for (final doc in snap.docs) {
           final data = doc.data();
           final date = (data['date'] as Timestamp?)?.toDate();
-          final slots = (data['timeSlots'] as List<dynamic>?)?.cast<String>() ?? [];
+          final slots = (data['timeSlots'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
           final isRecurring = data['isRecurring'] as bool? ?? false;
-          final recurringDays = (data['recurringDays'] as List<dynamic>?)?.cast<int>();
+          final recurringDays = (data['recurringDays'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList();
 
           if (slots.isNotEmpty) {
             if (date != null && !date.isBefore(today) && !date.isAfter(maxDate)) {
@@ -292,7 +317,7 @@ class AvailabilityService {
       }
     } catch (_) {}
 
-    if (dates.isEmpty) {
+    if (!hasAnyConfiguredDocs && dates.isEmpty) {
       for (int i = 0; i <= 30; i++) {
         dates.add(today.add(Duration(days: i)));
       }

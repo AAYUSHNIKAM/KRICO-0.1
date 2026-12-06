@@ -44,7 +44,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
       if (extra != null) updates.addAll(extra);
 
       await FirebaseFirestore.instance
-          .collection('job_applications')
+          .collection('jobApplications')
           .doc(application.id)
           .set(updates, SetOptions(merge: true));
 
@@ -68,26 +68,31 @@ class CoachHiringPipelineCard extends StatelessWidget {
   }
 
   void _showOfferDialog(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.surface : AppColors.lightSurface;
+    final fieldFill = isDark ? AppColors.card : AppColors.lightSurfaceSecondary;
+    final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
     final salaryCtrl = TextEditingController(text: '₹45,000 / month');
     final notesCtrl = TextEditingController(text: 'Full-time Head Coach position for U-16 batch.');
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: bgColor,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
-        title: Text('Extend Coaching Offer', style: AppTextStyles.heading3.copyWith(color: AppColors.textPrimary)),
+        title: Text('Extend Coaching Offer', style: AppTextStyles.heading3.copyWith(color: textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: salaryCtrl,
-              style: const TextStyle(color: AppColors.textPrimary),
+              style: TextStyle(color: textPrimary),
               decoration: InputDecoration(
                 labelText: 'Compensation / Stipend',
-                labelStyle: const TextStyle(color: AppColors.textSecondary),
+                labelStyle: TextStyle(color: textSecondary),
                 filled: true,
-                fillColor: AppColors.card,
+                fillColor: fieldFill,
                 border: OutlineInputBorder(borderRadius: AppRadius.brLg),
               ),
             ),
@@ -95,12 +100,12 @@ class CoachHiringPipelineCard extends StatelessWidget {
             TextField(
               controller: notesCtrl,
               maxLines: 2,
-              style: const TextStyle(color: AppColors.textPrimary),
+              style: TextStyle(color: textPrimary),
               decoration: InputDecoration(
                 labelText: 'Terms & Role Details',
-                labelStyle: const TextStyle(color: AppColors.textSecondary),
+                labelStyle: TextStyle(color: textSecondary),
                 filled: true,
-                fillColor: AppColors.card,
+                fillColor: fieldFill,
                 border: OutlineInputBorder(borderRadius: AppRadius.brLg),
               ),
             ),
@@ -109,7 +114,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+            child: Text('Cancel', style: TextStyle(color: textSecondary)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -124,7 +129,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
                 },
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald, foregroundColor: Colors.black),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.emerald, foregroundColor: Colors.white),
             child: const Text('Send Official Offer'),
           ),
         ],
@@ -134,15 +139,23 @@ class CoachHiringPipelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? AppColors.surface : AppColors.lightSurface;
+    final cardSecondary = isDark ? AppColors.card : AppColors.lightSurfaceSecondary;
+    final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+    final textTertiary = isDark ? AppColors.textTertiary : AppColors.lightTextTertiary;
+    final accentColor = isDark ? AppColors.primary : AppColors.lightPrimary;
     final stages = ['Applied', 'Interview', 'Offer', 'Hired'];
     final stageIdx = _currentStageIndex;
 
     return Container(
       padding: const EdgeInsets.all(SpacingScale.s20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: surfaceColor,
         borderRadius: AppRadius.brXl2,
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,11 +169,11 @@ class CoachHiringPipelineCard extends StatelessWidget {
                   children: [
                     Text(
                       application.coachName,
-                      style: AppTextStyles.heading3.copyWith(color: AppColors.textPrimary),
+                      style: AppTextStyles.heading3.copyWith(color: textPrimary),
                     ),
                     Text(
                       'Applied: ${DateFormat('MMM d, yyyy').format(application.appliedAt)}',
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                      style: AppTextStyles.caption.copyWith(color: textSecondary),
                     ),
                   ],
                 ),
@@ -170,12 +183,12 @@ class CoachHiringPipelineCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: application.status == 'accepted' || application.status == 'hired'
                       ? AppColors.emerald.withValues(alpha: 0.15)
-                      : AppColors.primary.withValues(alpha: 0.15),
+                      : accentColor.withValues(alpha: 0.15),
                   borderRadius: AppRadius.brFull,
                   border: Border.all(
                     color: application.status == 'accepted' || application.status == 'hired'
                         ? AppColors.emerald
-                        : AppColors.primary,
+                        : accentColor,
                   ),
                 ),
                 child: Text(
@@ -183,7 +196,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
                   style: AppTextStyles.caption.copyWith(
                     color: application.status == 'accepted' || application.status == 'hired'
                         ? AppColors.emerald
-                        : AppColors.primary,
+                        : accentColor,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -200,7 +213,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
                 return Expanded(
                   child: Container(
                     height: 2,
-                    color: isPassed ? AppColors.emerald : AppColors.card,
+                    color: isPassed ? AppColors.emerald : cardSecondary,
                   ),
                 );
               }
@@ -216,18 +229,20 @@ class CoachHiringPipelineCard extends StatelessWidget {
                     height: 28,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isReached ? AppColors.emerald : AppColors.card,
+                      color: isReached ? AppColors.emerald : cardSecondary,
                       border: Border.all(
-                        color: isCurrent ? Colors.white : (isReached ? AppColors.emerald : AppColors.border),
+                        color: isCurrent
+                            ? (isDark ? Colors.white : AppColors.lightTextPrimary)
+                            : (isReached ? AppColors.emerald : borderColor),
                         width: 2,
                       ),
                     ),
                     child: Center(
                       child: isReached
-                          ? const Icon(Icons.check, size: 16, color: Colors.black)
+                          ? const Icon(Icons.check, size: 16, color: Colors.white)
                           : Text(
                               '${stepIdx + 1}',
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 12, color: textSecondary),
                             ),
                     ),
                   ),
@@ -235,7 +250,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
                   Text(
                     stages[stepIdx],
                     style: AppTextStyles.caption.copyWith(
-                      color: isReached ? AppColors.textPrimary : AppColors.textTertiary,
+                      color: isReached ? textPrimary : textTertiary,
                       fontSize: 10,
                       fontWeight: isReached ? FontWeight.bold : FontWeight.normal,
                     ),
@@ -250,7 +265,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(SpacingScale.s12),
               decoration: BoxDecoration(
-                color: AppColors.card,
+                color: cardSecondary,
                 borderRadius: AppRadius.brLg,
                 border: Border.all(color: AppColors.emerald.withValues(alpha: 0.3)),
               ),
@@ -274,7 +289,7 @@ class CoachHiringPipelineCard extends StatelessWidget {
                     const SizedBox(height: SpacingScale.s4),
                     Text(
                       application.offerNotes!,
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                      style: AppTextStyles.caption.copyWith(color: textSecondary),
                     ),
                   ],
                 ],

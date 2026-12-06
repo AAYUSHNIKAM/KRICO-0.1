@@ -63,7 +63,7 @@ class AcademyBatchesSection extends ConsumerWidget {
                     schedule: data['schedule'] as String? ?? 'TBD',
                     sport: sport,
                     batchId: doc.id,
-                    onDelete: () => _deleteBatch(ref, doc.id),
+                    onDelete: () => _confirmDeleteBatch(context, ref, doc.id, batchName),
                     onView: () => _showBatchRoster(context, ref, doc.id, batchName, sport, capacity),
                   );
                 }).toList(),
@@ -113,18 +113,24 @@ class AcademyBatchesSection extends ConsumerWidget {
         capacityCtrl: capacityCtrl,
         scheduleCtrl: scheduleCtrl,
         onSportChanged: (s) => selectedSport = s,
-        onSubmit: () {
-          if (nameCtrl.text.isNotEmpty) {
-            ref.read(academyServiceProvider).createBatch(
-              academyId: academyId,
-              name: nameCtrl.text.trim(),
-              sport: selectedSport,
-              capacity: int.tryParse(capacityCtrl.text) ?? 15,
-              schedule: scheduleCtrl.text.trim(),
+        onSubmit: () async {
+          if (nameCtrl.text.trim().isEmpty) {
+            ScaffoldMessenger.of(ctx).showSnackBar(
+              const SnackBar(content: Text('Please enter a batch name')),
             );
-            Navigator.pop(ctx);
+            return;
+          }
+          await ref.read(academyServiceProvider).createBatch(
+            academyId: academyId,
+            name: nameCtrl.text.trim(),
+            sport: selectedSport,
+            capacity: int.tryParse(capacityCtrl.text) ?? 15,
+            schedule: scheduleCtrl.text.trim(),
+          );
+          if (ctx.mounted) Navigator.pop(ctx);
+          if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Squad batch "${nameCtrl.text}" created!'), backgroundColor: AppColors.success),
+              SnackBar(content: Text('Squad batch "${nameCtrl.text.trim()}" created!'), backgroundColor: AppColors.success),
             );
           }
         },
@@ -132,8 +138,47 @@ class AcademyBatchesSection extends ConsumerWidget {
     );
   }
 
-  void _deleteBatch(WidgetRef ref, String batchId) {
-    ref.read(academyServiceProvider).deleteBatch(batchId);
+  Future<void> _confirmDeleteBatch(
+    BuildContext context,
+    WidgetRef ref,
+    String batchId,
+    String batchName,
+  ) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+        title: Text('Delete Batch?',
+            style: TextStyle(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+        content: Text(
+          'Delete "$batchName"? Students in this batch will need to be reassigned.',
+          style: TextStyle(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(academyServiceProvider).deleteBatch(batchId);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted "$batchName"'), backgroundColor: AppColors.success),
+        );
+      }
+    }
   }
 }
 
@@ -175,7 +220,12 @@ class _SectionHeader extends StatelessWidget {
           )),
         ),
         if (actionLabel != null)
-          Text(actionLabel!, style: AppTextStyles.buttonLg.copyWith(color: AppColors.primary)),
+          Text(
+            actionLabel!,
+            style: AppTextStyles.buttonLg.copyWith(
+              color: isDark ? AppColors.primary : AppColors.lightPrimary,
+            ),
+          ),
       ]),
     );
   }
@@ -204,7 +254,7 @@ class _BatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sportDef = SportsRegistry.getSport(sport);
-    final color = sportDef?.accentColor ?? AppColors.primary;
+    final color = sportDef?.accentColor ?? (isDark ? AppColors.primary : AppColors.lightPrimary);
     final icon = sportDef?.icon ?? Icons.sports_kabaddi_rounded;
 
     return Container(
@@ -371,8 +421,12 @@ class _BatchFormDialogState extends State<_BatchFormDialog> {
         ElevatedButton(
           onPressed: widget.onSubmit,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.heroDarkCta
+                : AppColors.heroLightCta,
+            foregroundColor: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.heroDarkCtaText
+                : AppColors.heroLightCtaText,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           child: const Text('Create Batch', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -444,7 +498,10 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+              foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+            ),
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
               try {
@@ -506,7 +563,10 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
               ElevatedButton.icon(
                 icon: const Icon(Icons.person_add_rounded, size: 16),
                 label: const Text('Enroll Athlete', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                ),
                 onPressed: () => _showEnrollDialog(context, ref),
               ),
             ],
@@ -571,7 +631,33 @@ class _DashboardBatchRosterSheet extends ConsumerWidget {
                           IconButton(
                             icon: const Icon(Icons.remove_circle_outline_rounded, color: AppColors.danger, size: 20),
                             onPressed: () async {
-                              await ref.read(academyServiceProvider).removeStudentFromBatch(batchId: batchId, studentId: docs[index].id);
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (dCtx) => AlertDialog(
+                                  title: Text('Remove $name?'),
+                                  content: Text('Remove $name from $batchName?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dCtx, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dCtx, true),
+                                      child: const Text('Remove', style: TextStyle(color: AppColors.danger)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await ref
+                                    .read(academyServiceProvider)
+                                    .removeStudentFromBatch(batchId: batchId, studentId: docs[index].id);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('$name removed from $batchName')),
+                                  );
+                                }
+                              }
                             },
                           ),
                         ],

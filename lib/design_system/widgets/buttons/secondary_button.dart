@@ -39,7 +39,7 @@ class _SecondaryButtonState extends State<SecondaryButton> {
     final isDisabled = widget.disabled || widget.loading;
     final bgColor = isDark ? AppColors.surfaceSecondary : AppColors.lightSurface;
     final fgColor = isDisabled
-        ? AppColors.textDisabled
+        ? (isDark ? AppColors.textDisabled : AppColors.lightTextDisabled)
         : isDark
             ? AppColors.textPrimary
             : AppColors.lightTextPrimary;
@@ -60,10 +60,10 @@ class _SecondaryButtonState extends State<SecondaryButton> {
             ? AppTextStyles.button
             : AppTextStyles.buttonLg;
     final borderColor = isDisabled
-        ? AppColors.divider
+        ? (isDark ? AppColors.divider : AppColors.lightDivider)
         : _hovered
-            ? AppColors.borderHover
-            : AppColors.border;
+            ? (isDark ? AppColors.borderHover : AppColors.lightBorderHover)
+            : (isDark ? AppColors.border : AppColors.lightBorder);
 
     return AnimatedContainer(
       duration: DurationTokens.fast,

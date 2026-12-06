@@ -195,20 +195,38 @@ class _BookingRequestsScreenState extends ConsumerState<BookingRequestsScreen> {
               final List<QueryDocumentSnapshot<Map<String, dynamic>>> filteredDocs;
               if (_selectedTabIndex == 0) {
                 // Pending
-                filteredDocs = allDocs.where((d) => d.data()['status'] == 'booked').toList();
+                filteredDocs = allDocs.where((d) {
+                  final s = d.data()['status'] as String? ?? '';
+                  return s == 'booked' || s == 'pending';
+                }).toList();
               } else if (_selectedTabIndex == 1) {
-                // Confirmed upcoming
+                // Confirmed / In-progress upcoming
                 filteredDocs = allDocs.where((d) {
                   final status = d.data()['status'] as String? ?? '';
                   final time = (d.data()['dateTime'] as Timestamp?)?.toDate();
-                  return status == 'confirmed' && (time == null || time.isAfter(now.subtract(const Duration(hours: 2))));
+                  final isActiveConfirmed = const [
+                    'confirmed',
+                    'scheduled',
+                    'checked_in',
+                    'in_progress',
+                    'weather_delayed',
+                    'substitute_requested',
+                  ].contains(status);
+                  return isActiveConfirmed && (time == null || time.isAfter(now.subtract(const Duration(hours: 2))));
                 }).toList();
               } else {
                 // History
                 filteredDocs = allDocs.where((d) {
                   final status = d.data()['status'] as String? ?? '';
                   final time = (d.data()['dateTime'] as Timestamp?)?.toDate();
-                  return status == 'completed' || status == 'cancelled' || (time != null && time.isBefore(now));
+                  final isClosed = const [
+                    'completed',
+                    'cancelled',
+                    'cancelled_by_coach',
+                    'cancelled_by_player',
+                    'rejected',
+                  ].contains(status);
+                  return isClosed || (time != null && time.isBefore(now));
                 }).toList();
               }
 
@@ -262,10 +280,10 @@ class _BookingRequestsScreenState extends ConsumerState<BookingRequestsScreen> {
                           ),
                           const SizedBox(height: SpacingScale.s20),
                           ElevatedButton.icon(
-                            onPressed: () => context.push('/manage-availability'),
+                            onPressed: () => context.push('/manage-availability', extra: widget.coachId),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                              foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
@@ -502,13 +520,16 @@ class _AthleticSessionPass extends ConsumerWidget {
     final dateTime = (data['dateTime'] as Timestamp?)?.toDate();
     final sport = data['sport'] as String? ?? 'Athletic Training';
     final playerId = data['playerId'] as String? ?? '';
-    final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+    final amount = ((data['amount'] ?? data['price']) as num?)?.toDouble() ?? 0;
     final status = data['status'] as String? ?? 'booked';
     final venue = data['venue'] as String? ?? 'Sports Arena Complex';
 
-    final playerAsync = playerId.isNotEmpty ? ref.watch(userProfileProvider(playerId)) : null;
-    final playerName = playerAsync?.value?.name ?? 'Athlete';
-    final playerPhoto = playerAsync?.value?.photoUrl;
+    final userAsync = playerId.isNotEmpty ? ref.watch(userProfileProvider(playerId)) : null;
+    final playerDocAsync = playerId.isNotEmpty ? ref.watch(playerProvider(playerId)) : null;
+    final playerName = (userAsync?.value?.name.isNotEmpty == true)
+        ? userAsync!.value!.name
+        : (playerDocAsync?.value?.name.isNotEmpty == true ? playerDocAsync!.value!.name : 'Athlete');
+    final playerPhoto = userAsync?.value?.photoUrl ?? playerDocAsync?.value?.avatarUrl;
 
     final now = DateTime.now();
     String countdownChip = '';
@@ -527,7 +548,8 @@ class _AthleticSessionPass extends ConsumerWidget {
 
     final cardBg = isDark ? const Color(0xFF131D31) : Colors.white;
     final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final isPending = status == 'booked';
+    final isPending = status == 'booked' || status == 'pending';
+    final coachId = data['coachId'] as String? ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: SpacingScale.s16),
@@ -548,7 +570,11 @@ class _AthleticSessionPass extends ConsumerWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: Column(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => context.push('/session/$sessionId'),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Sport Photography Header
@@ -760,14 +786,32 @@ class _AthleticSessionPass extends ConsumerWidget {
                       if (playerId.isNotEmpty)
                         IconButton(
                           tooltip: 'Message athlete',
-                          onPressed: () => context.push('/chat'),
+                          onPressed: () async {
+                            final router = GoRouter.of(context);
+                            if (coachId.isEmpty) {
+                              router.push('/chat');
+                              return;
+                            }
+                            try {
+                              final chatId = await ref
+                                  .read(chatServiceProvider)
+                                  .getOrCreateDirectChat(coachId, playerId);
+                              router.push('/chat/$chatId', extra: playerId);
+                            } catch (_) {
+                              router.push('/chat');
+                            }
+                          },
                           icon: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
                               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppColors.primary),
+                            child: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 18,
+                              color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                            ),
                           ),
                         ),
                     ],
@@ -802,7 +846,26 @@ class _AthleticSessionPass extends ConsumerWidget {
                         Expanded(
                           flex: 2,
                           child: OutlinedButton.icon(
-                            onPressed: () => onRespond('cancelled'),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (dCtx) => AlertDialog(
+                                  title: const Text('Decline Booking Request?'),
+                                  content: Text('Decline $sport session with $playerName?'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dCtx, false),
+                                      child: const Text('Keep'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dCtx, true),
+                                      child: const Text('Decline', style: TextStyle(color: AppColors.danger)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) onRespond('rejected');
+                            },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFFEF4444),
                               side: const BorderSide(color: Color(0xFFEF4444)),
@@ -832,15 +895,42 @@ class _AthleticSessionPass extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            status == 'confirmed' ? Icons.check_circle_rounded : Icons.info_outline,
+                            status == 'confirmed' || status == 'scheduled'
+                                ? Icons.check_circle_rounded
+                                : (status == 'checked_in' || status == 'in_progress'
+                                    ? Icons.play_circle_filled_rounded
+                                    : (status == 'cancelled' || status == 'cancelled_by_coach' || status == 'cancelled_by_player' || status == 'rejected'
+                                        ? Icons.cancel_rounded
+                                        : Icons.info_outline)),
                             size: 16,
-                            color: status == 'confirmed' ? const Color(0xFF10B981) : Colors.grey,
+                            color: status == 'confirmed' || status == 'scheduled'
+                                ? const Color(0xFF10B981)
+                                : (status == 'checked_in' || status == 'in_progress'
+                                    ? const Color(0xFF8B5CF6)
+                                    : (status == 'cancelled' || status == 'cancelled_by_coach' || status == 'cancelled_by_player' || status == 'rejected'
+                                        ? const Color(0xFFEF4444)
+                                        : Colors.grey)),
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            status == 'confirmed' ? 'SESSION CONFIRMED & SCHEDULED' : 'SESSION COMPLETED',
+                            switch (status) {
+                              'confirmed' || 'scheduled' => 'SESSION CONFIRMED & SCHEDULED',
+                              'checked_in' || 'in_progress' => 'SESSION IN PROGRESS',
+                              'completed' => 'SESSION COMPLETED',
+                              'cancelled' || 'cancelled_by_coach' || 'cancelled_by_player' => 'SESSION CANCELLED',
+                              'rejected' => 'REQUEST DECLINED',
+                              'weather_delayed' => 'WEATHER DELAYED',
+                              'substitute_requested' => 'SUBSTITUTE REQUESTED',
+                              _ => status.toUpperCase(),
+                            },
                             style: TextStyle(
-                              color: status == 'confirmed' ? const Color(0xFF10B981) : Colors.grey,
+                              color: status == 'confirmed' || status == 'scheduled'
+                                  ? const Color(0xFF10B981)
+                                  : (status == 'checked_in' || status == 'in_progress'
+                                      ? const Color(0xFF8B5CF6)
+                                      : (status == 'cancelled' || status == 'cancelled_by_coach' || status == 'cancelled_by_player' || status == 'rejected'
+                                          ? const Color(0xFFEF4444)
+                                          : Colors.grey)),
                               fontWeight: FontWeight.w800,
                               fontSize: 11,
                               letterSpacing: 0.5,
@@ -854,6 +944,8 @@ class _AthleticSessionPass extends ConsumerWidget {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

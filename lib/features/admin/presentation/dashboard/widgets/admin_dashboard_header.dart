@@ -16,6 +16,11 @@ class AdminDashboardHeader extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tasksAsync = ref.watch(adminTasksProvider);
     final taskList = tasksAsync.asData?.value.docs ?? [];
+    final pendingTasks = taskList
+        .where((d) =>
+            ((d.data()['status'] as String?) ?? 'Pending').toLowerCase() !=
+            'resolved')
+        .toList();
 
     if (context.isPhone) {
       return SliverToBoxAdapter(
@@ -45,7 +50,7 @@ class AdminDashboardHeader extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (taskList.isNotEmpty)
+              if (pendingTasks.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -58,7 +63,7 @@ class AdminDashboardHeader extends ConsumerWidget {
                     children: [
                       const Icon(Icons.error_outline_rounded, size: 14, color: AppColors.warning),
                       const SizedBox(width: 4),
-                      Text('${taskList.length} Tasks', style: AppTextStyles.labelSm.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600)),
+                      Text('${pendingTasks.length} Tasks', style: AppTextStyles.labelSm.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -102,22 +107,23 @@ class AdminDashboardHeader extends ConsumerWidget {
                 ],
               ),
               const Spacer(),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s6),
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.15),
-                  borderRadius: AppRadius.brXl2,
-                  border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.error_outline_rounded, size: 16, color: AppColors.warning),
-                    SizedBox(width: SpacingScale.s6),
-                    Text('${taskList.length} Pending Tasks', style: AppTextStyles.label.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ).animate().shake(duration: 600.ms),
+              if (pendingTasks.isNotEmpty)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: SpacingScale.s12, vertical: SpacingScale.s6),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.15),
+                    borderRadius: AppRadius.brXl2,
+                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.error_outline_rounded, size: 16, color: AppColors.warning),
+                      SizedBox(width: SpacingScale.s6),
+                      Text('${pendingTasks.length} Pending Tasks', style: AppTextStyles.label.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ).animate().shake(duration: 600.ms),
             ],
           ),
         ),

@@ -163,8 +163,11 @@ class _TodaysFocusContent extends StatelessWidget {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Focus: ${focus.title} — ${focus.tips}'),
-                      backgroundColor: AppColors.primary,
+                      content: Text(
+                        'Focus: ${focus.title} — ${focus.tips}',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      backgroundColor: isDark ? AppColors.surfaceElevated : AppColors.pitchSlate,
                       behavior: SnackBarBehavior.floating,
                       duration: const Duration(seconds: 3),
                     ),

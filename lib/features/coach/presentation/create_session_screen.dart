@@ -23,6 +23,8 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   final _capacityCtrl = TextEditingController();
   final _venueCtrl = TextEditingController();
   final _priceCtrl = TextEditingController();
+  final _dateCtrl = TextEditingController();
+  final _timeCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
@@ -44,6 +46,8 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     _capacityCtrl.dispose();
     _venueCtrl.dispose();
     _priceCtrl.dispose();
+    _dateCtrl.dispose();
+    _timeCtrl.dispose();
     super.dispose();
   }
 
@@ -172,6 +176,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   }
 
   Widget _buildCreateButton() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -181,11 +186,18 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
           duration: DurationTokens.fast,
           height: 52,
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: _hovered ? [AppColors.primaryHover, AppColors.primary] : [AppColors.primary, AppColors.primaryLight]),
+            gradient: LinearGradient(
+              colors: isDark
+                  ? (_hovered
+                      ? const [AppColors.primaryHover, AppColors.primary]
+                      : const [AppColors.primary, AppColors.primaryLight])
+                  : const [AppColors.heroLightCta, Color(0xFF2F372B)],
+            ),
             borderRadius: AppRadius.brXl2,
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: _hovered ? 0.4 : 0.2),
+                color: (isDark ? AppColors.primary : AppColors.heroLightCta)
+                    .withValues(alpha: _hovered ? 0.35 : 0.18),
                 blurRadius: _hovered ? 20 : 12,
                 offset: const Offset(0, 4),
               ),
@@ -193,8 +205,20 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
           ),
           child: Center(
             child: _isCreating
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : Text('Create Session', style: AppTextStyles.buttonLg.copyWith(color: Colors.white)),
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text(
+                    'Create Session',
+                    style: AppTextStyles.buttonLg.copyWith(
+                      color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                    ),
+                  ),
           ),
         ),
       ),
@@ -258,7 +282,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
-        controller: TextEditingController(text: _selectedDate != null ? '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}' : ''),
+        controller: _dateCtrl,
         validator: (v) => _selectedDate == null ? 'Select a date' : null,
         onTap: () async {
           final date = await showDatePicker(
@@ -273,7 +297,12 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
               child: child!,
             ),
           );
-          if (date != null) setState(() => _selectedDate = date);
+          if (date != null) {
+            setState(() {
+              _selectedDate = date;
+              _dateCtrl.text = '${date.day}/${date.month}/${date.year}';
+            });
+          }
         },
       ),
     );
@@ -303,7 +332,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
-        controller: TextEditingController(text: _selectedTime != null ? _selectedTime!.format(context) : ''),
+        controller: _timeCtrl,
         validator: (v) => _selectedTime == null ? 'Select a time' : null,
         onTap: () async {
           final time = await showTimePicker(
@@ -316,20 +345,37 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
               child: child!,
             ),
           );
-          if (time != null) setState(() => _selectedTime = time);
+          if (time != null && mounted) {
+            setState(() {
+              _selectedTime = time;
+              _timeCtrl.text = time.format(this.context);
+            });
+          }
         },
       ),
     );
   }
 
   Future<void> _createSession(String coachId) async {
+    if (coachId.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in as a coach first.'), backgroundColor: AppColors.danger),
+      );
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
+    final dateTime = DateTime(
+      _selectedDate!.year, _selectedDate!.month, _selectedDate!.day,
+      _selectedTime!.hour, _selectedTime!.minute,
+    );
+    if (!dateTime.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Session time must be in the future.'), backgroundColor: AppColors.danger),
+      );
+      return;
+    }
     setState(() => _isCreating = true);
     try {
-      final dateTime = DateTime(
-        _selectedDate!.year, _selectedDate!.month, _selectedDate!.day,
-        _selectedTime!.hour, _selectedTime!.minute,
-      );
       final coachService = ref.read(coachServiceProvider);
       await coachService.createSession(
         coachId: coachId,

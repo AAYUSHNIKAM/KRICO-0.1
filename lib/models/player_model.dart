@@ -27,6 +27,8 @@ class PlayerModel {
     this.medicalNotes,
     this.bloodGroup,
     this.schoolOrClub,
+    this.monthlySpendingLimit = 5000.0,
+    this.requireBookingApproval = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -55,17 +57,19 @@ class PlayerModel {
   final String? medicalNotes;
   final String? bloodGroup;
   final String? schoolOrClub;
+  final double monthlySpendingLimit;
+  final bool requireBookingApproval;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
   factory PlayerModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return PlayerModel(
       playerId: doc.id,
       parentId: data['parentId'] as String? ?? '',
       name: data['name'] as String? ?? '',
-      age: data['age'] as int?,
-      sports: (data['sports'] as List<dynamic>?)?.cast<String>(),
+      age: (data['age'] as num?)?.toInt(),
+      sports: (data['sports'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
       level: data['level'] as String?,
       rank: (data['rank'] as num?)?.toInt() ?? 0,
       points: (data['points'] as num?)?.toInt() ?? 0,
@@ -85,6 +89,8 @@ class PlayerModel {
       medicalNotes: data['medicalNotes'] as String?,
       bloodGroup: data['bloodGroup'] as String?,
       schoolOrClub: data['schoolOrClub'] as String?,
+      monthlySpendingLimit: ((data['monthlySpendingLimit'] ?? data['monthlyLimit']) as num?)?.toDouble() ?? 5000.0,
+      requireBookingApproval: (data['requireBookingApproval'] ?? data['requireApproval']) as bool? ?? false,
       createdAt: parseTimestamp(data['createdAt']),
       updatedAt: parseTimestamp(data['updatedAt']),
     );

@@ -149,11 +149,19 @@ class _OfferCard extends ConsumerWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCCFF00).withValues(alpha: 0.12),
+                  color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFCCFF00).withValues(alpha: 0.25)),
+                  border: Border.all(
+                    color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                        .withValues(alpha: 0.25),
+                  ),
                 ),
-                child: const Icon(Icons.school_rounded, color: Color(0xFFCCFF00), size: 24),
+                child: Icon(
+                  Icons.school_rounded,
+                  color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -171,8 +179,8 @@ class _OfferCard extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       role,
-                      style: const TextStyle(
-                        color: Color(0xFF00E5FF),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -274,13 +282,14 @@ class _OfferCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusBadge(String status) {
+  Widget _buildStatusBadge(String status) => Builder(builder: (context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     Color color;
     IconData icon;
     String label;
     switch (status) {
       case 'accepted':
-        color = const Color(0xFFCCFF00);
+        color = isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary;
         icon = Icons.check_circle_rounded;
         label = 'ACCEPTED';
         break;
@@ -290,7 +299,7 @@ class _OfferCard extends ConsumerWidget {
         label = 'DECLINED';
         break;
       default:
-        color = const Color(0xFFFFB300);
+        color = AppColors.warning;
         icon = Icons.hourglass_empty_rounded;
         label = 'OFFER PENDING';
     }
@@ -318,7 +327,7 @@ class _OfferCard extends ConsumerWidget {
         ],
       ),
     );
-  }
+  });
 
   String get _academyName => data['academyName'] as String? ?? 'An Academy';
 

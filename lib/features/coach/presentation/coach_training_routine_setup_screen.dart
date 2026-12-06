@@ -8,6 +8,7 @@ import '../../../design_system/radius/radius.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
 import '../../../design_system/typography/text_styles.dart';
 import '../../../models/training_routine_model.dart';
+import '../../../core/constants/sports_registry.dart';
 import '../../../core/gamification/krico_xp_system.dart';
 
 class CoachTrainingRoutineSetupScreen extends ConsumerStatefulWidget {
@@ -38,14 +39,9 @@ class _CoachTrainingRoutineSetupScreenState
   bool _saving = false;
   bool _hasShownExplainer = false;
 
-  final List<String> _availableSports = [
-    'Athletics',
-    'Badminton',
-    'Basketball',
-    'Cricket',
-    'Football',
-    'Swimming',
-    'Tennis',
+  late final List<String> _availableSports = [
+    for (final s in SportsRegistry.sports) s.name,
+    if (!SportsRegistry.sports.any((s) => s.name == 'Athletics')) 'Athletics',
   ];
 
   @override
@@ -170,9 +166,6 @@ class _CoachTrainingRoutineSetupScreenState
 
     if (mounted) {
       setState(() => _loading = false);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _showKricoXpExplainerModal();
-      });
     }
   }
 
@@ -431,13 +424,14 @@ class _CoachTrainingRoutineSetupScreenState
       } catch (_) {}
 
       if (mounted) {
+        final wasExisting = _isExistingRoutine;
         setState(() {
           _saving = false;
           _isExistingRoutine = true;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_isExistingRoutine
+            content: Text(wasExisting
                 ? '🎉 Training routine updated successfully!'
                 : '🎉 Training routines configured successfully! Your profile is now available for bookings.'),
             backgroundColor: AppColors.emerald,
@@ -499,7 +493,10 @@ class _CoachTrainingRoutineSetupScreenState
               elevation: 0,
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.help_outline_rounded, color: AppColors.volt),
+                  icon: Icon(
+                    Icons.help_outline_rounded,
+                    color: isDark ? AppColors.volt : AppColors.lightPrimary,
+                  ),
                   onPressed: () {
                     _hasShownExplainer = false;
                     _showKricoXpExplainerModal();
@@ -508,9 +505,12 @@ class _CoachTrainingRoutineSetupScreenState
               ],
             )
           : null,
-      body: Form(
-        key: _formKey,
-        child: ListView(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Form(
+            key: _formKey,
+            child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           children: [
             if (!widget.showAppBar) ...[
@@ -626,7 +626,7 @@ class _CoachTrainingRoutineSetupScreenState
 
                     // Sport Selector
                     DropdownButtonFormField<String>(
-                      value: _selectedSport,
+                      initialValue: _selectedSport,
                       decoration: InputDecoration(
                         labelText: 'Primary Sport',
                         filled: true,
@@ -714,18 +714,21 @@ class _CoachTrainingRoutineSetupScreenState
 
                     const SizedBox(height: SpacingScale.s24),
                     ElevatedButton.icon(
-                      onPressed: _saving ? null : _saveRoutines,
+                      onPressed: (_saving || !_is100Percent) ? null : _saveRoutines,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                        backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                        foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(borderRadius: AppRadius.brXl),
                       ),
                       icon: _saving
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                              ),
                             )
                           : const Icon(Icons.check_circle_rounded),
                       label: Text(
@@ -740,6 +743,8 @@ class _CoachTrainingRoutineSetupScreenState
               ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

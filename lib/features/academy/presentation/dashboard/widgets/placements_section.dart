@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../../design_system/colors/app_colors.dart';
 import '../../../../../design_system/typography/text_styles.dart';
 import '../../../../../design_system/spacing/spacing_scale.dart';
@@ -165,42 +166,44 @@ class _PlacementRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final coachAsync = coachId.isNotEmpty ? ref.watch(coachProvider(coachId)) : null;
-    String displayName = coachId.isEmpty ? 'Unknown' : coachId;
-    if (coachAsync != null) {
-      final coach = coachAsync.asData?.value;
-      if (coach != null) {
-        displayName = coach.name;
-      }
-    }
+    final coach = coachAsync?.asData?.value;
+    final displayName = coach != null && coach.name.isNotEmpty
+        ? coach.name
+        : (coachId.isEmpty ? 'Unknown Coach' : 'Coach Profile');
+    final accentColor = isDark ? AppColors.primary : AppColors.lightPrimary;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: SpacingScale.s10),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: AppRadius.brLg,
+      child: InkWell(
+        onTap: coachId.isNotEmpty ? () => context.push('/coach-detail/$coachId') : null,
+        borderRadius: AppRadius.brLg,
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.1),
+                borderRadius: AppRadius.brLg,
+              ),
+              child: Icon(Icons.person_rounded, size: 18, color: accentColor),
             ),
-            child: const Icon(Icons.person_rounded, size: 18, color: AppColors.primary),
-          ),
-          const SizedBox(width: SpacingScale.s10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(displayName,
-                    style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
-                if (timeStr.isNotEmpty)
-                  Text(timeStr,
-                      style: AppTextStyles.caption.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
-              ],
+            const SizedBox(width: SpacingScale.s10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(displayName,
+                      style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                  if (timeStr.isNotEmpty)
+                    Text(timeStr,
+                        style: AppTextStyles.caption.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary),
-        ],
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary),
+          ],
+        ),
       ),
     );
   }

@@ -209,7 +209,7 @@ class _VideoAnalysisScreenState extends ConsumerState<VideoAnalysisScreen> {
 
                     _FeatureShowcaseCard(
                       icon: Icons.slow_motion_video_rounded,
-                      color: const Color(0xFF00E5FF),
+                      color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
                       title: 'Millisecond Pose Tracking',
                       description: 'Track 33 kinetic keypoints in real time across swings, sprints, and jump landings without external sensors.',
                       isDark: isDark,
@@ -218,7 +218,7 @@ class _VideoAnalysisScreenState extends ConsumerState<VideoAnalysisScreen> {
 
                     _FeatureShowcaseCard(
                       icon: Icons.draw_rounded,
-                      color: const Color(0xFFCCFF00),
+                      color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                       title: 'Coach Telestrator & Voice Memos',
                       description: 'Your certified coach can draw vector angles, slow down motion to 240 FPS, and record voice debriefs directly over your clips.',
                       isDark: isDark,
@@ -249,7 +249,11 @@ class _VideoAnalysisScreenState extends ConsumerState<VideoAnalysisScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.hub_rounded, size: 16, color: AppColors.primary),
+                              Icon(
+                                Icons.hub_rounded,
+                                size: 16,
+                                color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                              ),
                               const SizedBox(width: SpacingScale.s6),
                               Text(
                                 'Telemetry Preview Benchmark',
@@ -263,9 +267,17 @@ class _VideoAnalysisScreenState extends ConsumerState<VideoAnalysisScreen> {
                           const SizedBox(height: SpacingScale.s12),
                           Row(
                             children: [
-                              _TelemetryPill(label: 'Elbow Flexion', value: '168.4°', color: const Color(0xFF00E5FF)),
+                              _TelemetryPill(
+                                label: 'Elbow Flexion',
+                                value: '168.4°',
+                                color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                              ),
                               const SizedBox(width: SpacingScale.s8),
-                              _TelemetryPill(label: 'Launch Angle', value: '42.1°', color: const Color(0xFFCCFF00)),
+                              _TelemetryPill(
+                                label: 'Launch Angle',
+                                value: '42.1°',
+                                color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                              ),
                               const SizedBox(width: SpacingScale.s8),
                               _TelemetryPill(label: 'Form Score', value: '94/100', color: AppColors.emerald),
                             ],

@@ -273,7 +273,10 @@ class _SquadGoalsScreenState extends ConsumerState<SquadGoalsScreen> {
                               ),
                               child: ListTile(
                                 contentPadding: EdgeInsets.zero,
-                                leading: const Icon(Icons.event_available_rounded, color: Color(0xFFCCFF00)),
+                                leading: Icon(
+                                  Icons.event_available_rounded,
+                                  color: sheetDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                                ),
                                 title: Text(
                                   'Mission Deadline',
                                   style: TextStyle(
@@ -289,7 +292,11 @@ class _SquadGoalsScreenState extends ConsumerState<SquadGoalsScreen> {
                                     fontSize: 12,
                                   ),
                                 ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.white54),
+                                trailing: Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 14,
+                                  color: sheetDark ? Colors.white54 : AppColors.lightTextTertiary,
+                                ),
                                 onTap: () async {
                                   final picked = await showDatePicker(
                                     context: ctx,

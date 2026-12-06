@@ -23,7 +23,7 @@ class ReviewModel {
   final DateTime? createdAt;
 
   factory ReviewModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return ReviewModel(
       reviewId: doc.id,
       coachId: data['coachId'] as String? ?? '',

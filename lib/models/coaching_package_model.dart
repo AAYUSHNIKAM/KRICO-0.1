@@ -8,11 +8,30 @@ enum EscrowState {
   refunded,
   disputed;
 
+  String get firestoreValue {
+    switch (this) {
+      case EscrowState.paymentPending:
+        return 'payment_pending';
+      case EscrowState.escrowHeld:
+        return 'escrow_held';
+      case EscrowState.partiallyReleased:
+        return 'partially_released';
+      case EscrowState.completed:
+        return 'completed';
+      case EscrowState.refunded:
+        return 'refunded';
+      case EscrowState.disputed:
+        return 'disputed';
+    }
+  }
+
   static EscrowState fromString(String? value) {
     switch (value) {
       case 'escrow_held':
+      case 'escrowHeld':
         return EscrowState.escrowHeld;
       case 'partially_released':
+      case 'partiallyReleased':
         return EscrowState.partiallyReleased;
       case 'completed':
         return EscrowState.completed;
@@ -116,7 +135,7 @@ class CoachingPackageModel {
       'completedSessions': completedSessions,
       'totalAmount': totalAmount,
       'platformFeeRate': platformFeeRate,
-      'escrowState': escrowState.name,
+      'escrowState': escrowState.firestoreValue,
       'createdAt': Timestamp.fromDate(createdAt),
       if (lastSessionCompletedAt != null)
         'lastSessionCompletedAt': Timestamp.fromDate(lastSessionCompletedAt!),

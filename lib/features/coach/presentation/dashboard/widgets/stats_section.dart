@@ -18,6 +18,8 @@ class CoachStatsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final statsAsync = ref.watch(coachStatsProvider(coachId));
     final monthlyAsync = ref.watch(coachMonthlyEarningsProvider(coachId));
+    final coachAsync = ref.watch(coachProvider(coachId));
+    final rating = coachAsync.asData?.value.rating ?? 0.0;
     final isDesktop = context.isDesktop;
     final isTablet = context.isTablet;
     final padH = isDesktop ? SpacingScale.s32 : (isTablet ? SpacingScale.s24 : SpacingScale.s16);
@@ -38,6 +40,7 @@ class CoachStatsSection extends ConsumerWidget {
                 totalSessions: totalSessions,
                 totalStudents: totalStudents,
                 monthlyEarnings: monthlyEarnings,
+                rating: rating,
               );
             },
             loading: () => const CoachDashboardKpiShimmer(),
@@ -53,11 +56,13 @@ class _StatsContent extends StatelessWidget {
   final int totalSessions;
   final int totalStudents;
   final int monthlyEarnings;
+  final double rating;
 
   const _StatsContent({
     required this.totalSessions,
     required this.totalStudents,
     required this.monthlyEarnings,
+    required this.rating,
   });
 
   @override
@@ -137,7 +142,7 @@ class _StatsContent extends StatelessWidget {
             const SizedBox(width: SpacingScale.s12),
             Expanded(child: _StatCard(
               label: 'Rating',
-              value: '4.8',
+              value: rating > 0 ? rating.toStringAsFixed(1) : 'New',
               icon: Icons.star_rounded,
               iconColor: AppColors.orange,
               isDark: isDark,

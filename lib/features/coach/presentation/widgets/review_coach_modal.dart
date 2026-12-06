@@ -75,7 +75,7 @@ class _ReviewCoachModalState extends ConsumerState<ReviewCoachModal> {
       await FirebaseFirestore.instance
           .collection('sessions')
           .doc(widget.sessionId)
-          .set({'playerReviewed': true, 'playerRating': _rating}, SetOptions(merge: true));
+          .set({'playerReviewed': true, 'hasReviewed': true, 'playerRating': _rating}, SetOptions(merge: true));
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -90,7 +90,7 @@ class _ReviewCoachModalState extends ConsumerState<ReviewCoachModal> {
       if (mounted) {
         setState(() => _submitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to submit review: '), backgroundColor: AppColors.danger),
+          SnackBar(content: Text('Failed to submit review: $e'), backgroundColor: AppColors.danger),
         );
       }
     }
@@ -146,7 +146,7 @@ class _ReviewCoachModalState extends ConsumerState<ReviewCoachModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Review Coach ',
+                        'Review Coach ${widget.coachName}',
                         style: AppTextStyles.title2.copyWith(
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
@@ -184,7 +184,7 @@ class _ReviewCoachModalState extends ConsumerState<ReviewCoachModal> {
             ),
             Center(
               child: Text(
-                ' / 5.0 Rating',
+                '$_rating / 5.0 Rating',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textPrimary),
               ),
             ),
@@ -222,16 +222,19 @@ class _ReviewCoachModalState extends ConsumerState<ReviewCoachModal> {
                   child: ElevatedButton(
                     onPressed: _submitting ? null : _submitReview,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                      foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
                     ),
                     child: _submitting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                            ),
                           )
                         : const Text('Submit Review', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),

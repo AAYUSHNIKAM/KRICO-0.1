@@ -111,23 +111,20 @@ class _HeroContent extends StatelessWidget {
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? 'Good Morning' : (hour < 17 ? 'Good Afternoon' : 'Good Evening');
     final level = LevelModel.getLevel(player.points);
-    final levelProgress = player.points % 2000;
-    final levelThreshold = 2000;
-    final xpProgress = levelProgress / levelThreshold;
+    final levelProgress = (player.points - level.minPoints).clamp(0, level.maxPoints - level.minPoints);
+    final levelThreshold = (level.maxPoints - level.minPoints).clamp(1, 100000);
+    final xpProgress = LevelModel.getProgress(player.points);
     final dateStr = DateFormat('EEEE, MMMM d').format(DateTime.now());
-
     final completedSessions = sessions.where((s) => s['status'] == 'completed').length;
-    final trainingDayCount = completedSessions + 1;
 
     final completedDates = sessions
         .where((s) => s['status'] == 'completed' && s['dateTime'] != null)
         .map((s) => (s['dateTime'] as Timestamp).toDate())
         .toList();
     completedDates.sort((a, b) => b.compareTo(a));
-    int streak = 1;
-    if (completedDates.isNotEmpty) {
-      streak = _calculateStreak(completedDates);
-    }
+    int streak = player.consistencyStreak > 0
+        ? player.consistencyStreak
+        : (completedDates.isNotEmpty ? _calculateStreak(completedDates) : 0);
 
     final upcomingSessions = sessions
         .where((s) => s['status'] == 'scheduled' || s['status'] == 'booked')
@@ -260,19 +257,31 @@ class _HeroContent extends StatelessWidget {
                     spacing: SpacingScale.s8,
                     runSpacing: SpacingScale.s8,
                     children: [
-                      _Pill(text: 'Training Day $trainingDayCount', color: const Color(0xFFCCFF00)),
+                      _Pill(
+                        text: 'Sessions $completedSessions',
+                        color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                      ),
                       _Pill(text: '${level.icon} ${level.title}', color: AppColors.emerald),
-                      _Pill(text: 'Rank #${player.rank}', color: const Color(0xFF00E5FF)),
+                      _Pill(
+                        text: 'Rank #${player.rank}',
+                        color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                      ),
                     ],
                   ).animate(delay: 150.ms).fadeIn(duration: 300.ms, curve: Curves.easeOut)
                 else
                   Row(
                     children: [
-                      _Pill(text: 'Training Day $trainingDayCount', color: const Color(0xFFCCFF00)),
+                      _Pill(
+                        text: 'Sessions $completedSessions',
+                        color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                      ),
                       const SizedBox(width: SpacingScale.s8),
                       _Pill(text: '${level.icon} ${level.title}', color: AppColors.emerald),
                       const SizedBox(width: SpacingScale.s8),
-                      _Pill(text: 'Rank #${player.rank}', color: const Color(0xFF00E5FF)),
+                      _Pill(
+                        text: 'Rank #${player.rank}',
+                        color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                      ),
                     ],
                   ).animate(delay: 150.ms).fadeIn(duration: 300.ms, curve: Curves.easeOut),
                 const SizedBox(height: SpacingScale.s20),
@@ -286,8 +295,8 @@ class _HeroContent extends StatelessWidget {
                           color: isDark ? Colors.white : AppColors.lightTextPrimary,
                           fontWeight: FontWeight.w800,
                         )),
-                        Text('Level ${level.title}', style: AppTextStyles.caption.copyWith(
-                          color: isDark ? const Color(0xFFCCFF00) : AppColors.primary,
+                        Text('Level ${level.level}: ${level.title}', style: AppTextStyles.caption.copyWith(
+                          color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                           fontWeight: FontWeight.w700,
                         )),
                       ],
@@ -303,7 +312,9 @@ class _HeroContent extends StatelessWidget {
                           value: value,
                           minHeight: 8,
                           backgroundColor: isDark ? const Color(0xFF1E293B) : AppColors.lightDivider,
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFCCFF00)),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                          ),
                         ),
                       ),
                     ),

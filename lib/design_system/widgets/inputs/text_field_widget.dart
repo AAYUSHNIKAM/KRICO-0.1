@@ -69,18 +69,20 @@ class _AppTextFieldState extends State<AppTextField> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.surface : AppColors.lightSurface;
+    final focusColor = isDark ? AppColors.primary : AppColors.lightBorderFocus;
     final borderColor = !widget.enabled
         ? (isDark ? AppColors.divider : AppColors.lightDivider)
         : _focused
-            ? AppColors.primary
+            ? focusColor
             : (isDark ? AppColors.border : AppColors.lightBorder);
+    final disabledText = isDark ? AppColors.textDisabled : AppColors.lightTextDisabled;
     final textColor = !widget.enabled
-        ? AppColors.textDisabled
+        ? disabledText
         : (isDark ? AppColors.textPrimary : AppColors.lightTextPrimary);
     final labelColor = !widget.enabled
-        ? AppColors.textDisabled
+        ? disabledText
         : _focused
-            ? AppColors.primary
+            ? (isDark ? AppColors.primary : AppColors.lightTextPrimary)
             : (isDark ? AppColors.textSecondary : AppColors.lightTextSecondary);
     final hintColor = isDark ? AppColors.textTertiary : AppColors.lightTextTertiary;
 

@@ -67,7 +67,8 @@ class StatsCard extends StatelessWidget {
                     size: 18,
                     color: gradient != null
                         ? Colors.white.withValues(alpha: 0.9)
-                        : (iconColor ?? AppColors.primary),
+                        : (iconColor ??
+                            (isDark ? AppColors.primary : AppColors.lightPrimary)),
                   ),
                   const SizedBox(width: SpacingScale.s8),
                 ],

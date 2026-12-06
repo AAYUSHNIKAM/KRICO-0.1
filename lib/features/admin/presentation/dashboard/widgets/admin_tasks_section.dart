@@ -94,73 +94,93 @@ class _AdminTaskCard extends StatelessWidget {
     final data = doc.data();
     final title = data['title'] as String? ?? 'Untitled Task';
     final status = data['status'] as String? ?? 'Pending';
-    final desc = data['description'] as String? ?? 'Review this administrative item for the Pune pilot platform.';
+    final desc = data['description'] as String? ??
+        'Review this administrative action item for platform operations.';
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(SpacingScale.s20),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.card : AppColors.lightCard,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Task Details', style: AppTextStyles.heading3.copyWith(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
-                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
-              ],
-            ),
-            const SizedBox(height: SpacingScale.s12),
-            Text(title, style: AppTextStyles.title2.copyWith(fontWeight: FontWeight.bold, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
-            const SizedBox(height: SpacingScale.s8),
-            Text(desc, style: AppTextStyles.body.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
-            const SizedBox(height: SpacingScale.s16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: AppRadius.brFull,
+      builder: (ctx) => SingleChildScrollView(
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            SpacingScale.s20,
+            SpacingScale.s20,
+            SpacingScale.s20,
+            SpacingScale.s20 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.card : AppColors.lightCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Task Details', style: AppTextStyles.heading3.copyWith(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                  IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
+                ],
               ),
-              child: Text('Current Status: $status', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: AppColors.primary)),
-            ),
-            const SizedBox(height: SpacingScale.s20),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await FirebaseFirestore.instance.collection('adminTasks').doc(doc.id).update({
-                    'status': 'Resolved',
-                    'updatedAt': FieldValue.serverTimestamp(),
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Task marked as Resolved!'), backgroundColor: AppColors.success),
-                    );
-                  }
-                } catch (e) {
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error updating task: $e'), backgroundColor: AppColors.danger),
-                    );
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+              const SizedBox(height: SpacingScale.s12),
+              Text(title, style: AppTextStyles.title2.copyWith(fontWeight: FontWeight.bold, color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+              const SizedBox(height: SpacingScale.s8),
+              Text(desc, style: AppTextStyles.body.copyWith(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary)),
+              const SizedBox(height: SpacingScale.s16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.12),
+                  borderRadius: AppRadius.brFull,
+                ),
+                child: Text(
+                  'Current Status: $status',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                  ),
+                ),
               ),
-              child: const Text('Mark as Resolved'),
-            ),
-          ],
+              const SizedBox(height: SpacingScale.s20),
+              ElevatedButton(
+                onPressed: () async {
+                  final nextStatus = status.toLowerCase() == 'resolved' ? 'Pending' : 'Resolved';
+                  try {
+                    await FirebaseFirestore.instance.collection('adminTasks').doc(doc.id).update({
+                      'status': nextStatus,
+                      'updatedAt': FieldValue.serverTimestamp(),
+                    });
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Task marked as $nextStatus!'),
+                          backgroundColor: AppColors.success,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error updating task: $e'), backgroundColor: AppColors.danger),
+                      );
+                    }
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                  foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                ),
+                child: Text(status.toLowerCase() == 'resolved' ? 'Reopen Task' : 'Mark as Resolved'),
+              ),
+            ],
+          ),
         ),
       ),
     );

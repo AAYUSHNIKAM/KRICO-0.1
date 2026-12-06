@@ -24,22 +24,22 @@ class AppBadge extends StatelessWidget {
   final bool outlined;
 
   Color _bgColor(bool isDark) => switch (variant) {
-        BadgeVariant.primary => AppColors.primary.withValues(alpha: 0.12),
+        BadgeVariant.primary => (isDark ? AppColors.primary : AppColors.lightPrimary).withValues(alpha: 0.12),
         BadgeVariant.success => AppColors.success.withValues(alpha: 0.12),
         BadgeVariant.warning => AppColors.warning.withValues(alpha: 0.12),
         BadgeVariant.danger => AppColors.danger.withValues(alpha: 0.12),
-        BadgeVariant.info => AppColors.primary.withValues(alpha: 0.12),
+        BadgeVariant.info => (isDark ? AppColors.cyan : AppColors.cyanDark).withValues(alpha: 0.12),
         BadgeVariant.neutral => isDark
             ? AppColors.surfaceSecondary
             : AppColors.lightSurfaceSecondary,
       };
 
   Color _fgColor(bool isDark) => switch (variant) {
-        BadgeVariant.primary => AppColors.primary,
+        BadgeVariant.primary => isDark ? AppColors.primary : AppColors.lightPrimary,
         BadgeVariant.success => AppColors.success,
         BadgeVariant.warning => AppColors.warning,
         BadgeVariant.danger => AppColors.danger,
-        BadgeVariant.info => AppColors.primary,
+        BadgeVariant.info => isDark ? AppColors.cyan : AppColors.cyanDark,
         BadgeVariant.neutral => isDark
             ? AppColors.textSecondary
             : AppColors.lightTextSecondary,

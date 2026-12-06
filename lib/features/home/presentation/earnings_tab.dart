@@ -108,12 +108,19 @@ class EarningsTab extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFCCFF00).withValues(alpha: 0.12),
+                color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFCCFF00).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                      .withValues(alpha: 0.3),
+                ),
               ),
-              child: const Icon(Icons.receipt_long_rounded,
-                  size: 18, color: Color(0xFFCCFF00)),
+              child: Icon(
+                Icons.receipt_long_rounded,
+                size: 18,
+                color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+              ),
             ),
             const SizedBox(width: 10),
             Column(
@@ -279,8 +286,12 @@ class EarningsTab extends ConsumerWidget {
                     Icons.schedule_rounded, const Color(0xFF00E5FF), isDark)),
             const SizedBox(width: 12),
             Expanded(
-                child: _buildStatCard('Completed', '$completed',
-                    Icons.check_circle_rounded, const Color(0xFFCCFF00), isDark)),
+                child: _buildStatCard(
+                    'Completed',
+                    '$completed',
+                    Icons.check_circle_rounded,
+                    isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                    isDark)),
           ],
         ),
         const SizedBox(height: 12),
@@ -302,7 +313,9 @@ class EarningsTab extends ConsumerWidget {
   Widget _buildSessionRow(
       String name, String time, String status, double rate, bool isDark) {
     final isCompleted = status == 'completed';
-    final statusColor = isCompleted ? const Color(0xFFCCFF00) : const Color(0xFFFFB300);
+    final accentVolt = isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary;
+    final accentCyan = isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark;
+    final statusColor = isCompleted ? accentVolt : AppColors.warning;
     final statusLabel = isCompleted ? 'SETTLED' : (status == 'cancelled' ? 'CANCELLED' : 'PENDING');
     final amountText = isCompleted ? '+₹${rate.toInt()}' : '₹${rate.toInt()}';
 
@@ -322,11 +335,11 @@ class EarningsTab extends ConsumerWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+              color: accentCyan.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.25)),
+              border: Border.all(color: accentCyan.withValues(alpha: 0.25)),
             ),
-            child: const Icon(Icons.sports_rounded, color: Color(0xFF00E5FF), size: 22),
+            child: Icon(Icons.sports_rounded, color: accentCyan, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -354,7 +367,7 @@ class EarningsTab extends ConsumerWidget {
               Text(
                 amountText,
                 style: TextStyle(
-                  color: isCompleted ? const Color(0xFFCCFF00) : (isDark ? Colors.white70 : Colors.black87),
+                  color: isCompleted ? accentVolt : (isDark ? Colors.white70 : Colors.black87),
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                 ),

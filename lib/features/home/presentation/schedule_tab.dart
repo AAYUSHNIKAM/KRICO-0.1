@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../design_system/colors/app_colors.dart';
+import '../../../design_system/layouts/premium_shell.dart';
 import '../../../design_system/typography/text_styles.dart';
 import '../../../design_system/radius/radius.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
@@ -63,12 +64,14 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
             data: (snap) {
               var docs = [...snap.docs]
                 ..sort((a, b) {
-                  final aTime = (a.data()['dateTime'] as Timestamp?)?.toDate();
-                  final bTime = (b.data()['dateTime'] as Timestamp?)?.toDate();
+                  final aRaw = a.data()['dateTime'];
+                  final bRaw = b.data()['dateTime'];
+                  final aTime = aRaw is Timestamp ? aRaw.toDate() : (aRaw is DateTime ? aRaw : null);
+                  final bTime = bRaw is Timestamp ? bRaw.toDate() : (bRaw is DateTime ? bRaw : null);
                   if (aTime == null && bTime == null) return 0;
                   if (aTime == null) return 1;
                   if (bTime == null) return -1;
-                  return bTime.compareTo(aTime); // Most recent to least ones
+                  return aTime.compareTo(bTime); // Upcoming chronological order
                 });
 
               if (_filterDate != null) {
@@ -90,13 +93,19 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                             width: 72,
                             height: 72,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.1),
+                              color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                                  .withValues(alpha: 0.1),
                               borderRadius: AppRadius.brXl2,
-                              border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.2)),
+                              border: Border.all(
+                                color: (isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark)
+                                    .withValues(alpha: 0.2),
+                              ),
                             ),
-                            child: const Icon(Icons.calendar_month_rounded,
-                                size: 36,
-                                color: Color(0xFF00E5FF)),
+                            child: Icon(
+                              Icons.calendar_month_rounded,
+                              size: 36,
+                              color: isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark,
+                            ),
                           ),
                           const SizedBox(height: SpacingScale.s16),
                           Text('No Sessions Scheduled',
@@ -124,24 +133,41 @@ class _ScheduleTabState extends ConsumerState<ScheduleTab> {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final data = docs[index].data();
-                    final dateTime = (data['dateTime'] as Timestamp).toDate();
+                    final rawDt = data['dateTime'];
+                    final dateTime = rawDt is Timestamp
+                        ? rawDt.toDate()
+                        : (rawDt is DateTime ? rawDt : DateTime.now());
                     final status = data['status'] as String? ?? 'booked';
                     final playerId = data['playerId'] as String? ?? '';
                     final sport = data['sport'] as String? ?? 'General';
                     final isPast = dateTime.isBefore(DateTime.now());
                     final isToday = DateUtils.isSameDay(dateTime, DateTime.now());
+                    final accentVolt = isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary;
+                    final accentCyan = isDark ? const Color(0xFF00E5FF) : AppColors.cyanDark;
 
                     Color statusColor;
                     String statusLabel;
                     switch (status) {
                       case 'completed':
-                        statusColor = const Color(0xFFCCFF00);
+                        statusColor = accentVolt;
                         statusLabel = 'COMPLETED';
+                      case 'checked_in':
+                      case 'in_progress':
+                        statusColor = AppColors.purple;
+                        statusLabel = 'IN PROGRESS';
                       case 'cancelled':
+                      case 'cancelled_by_coach':
+                      case 'cancelled_by_player':
                         statusColor = AppColors.danger;
                         statusLabel = 'CANCELLED';
+                      case 'rejected':
+                        statusColor = AppColors.danger;
+                        statusLabel = 'DECLINED';
+                      case 'weather_delayed':
+                        statusColor = AppColors.warning;
+                        statusLabel = 'WEATHER DELAY';
                       default:
-                        statusColor = isPast ? const Color(0xFFFFB300) : const Color(0xFF00E5FF);
+                        statusColor = isPast ? AppColors.warning : accentCyan;
                         statusLabel = isPast ? 'MISSED' : (isToday ? 'TODAY' : 'UPCOMING');
                     }
 
@@ -620,7 +646,14 @@ class _BookingRequestsCard extends ConsumerWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => context.push('/booking-requests', extra: coachId),
+        onTap: () {
+          final nav = WorkspaceNavigation.maybeOf(context);
+          if (nav != null) {
+            nav.select(1);
+          } else {
+            context.push('/booking-requests', extra: coachId);
+          }
+        },
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

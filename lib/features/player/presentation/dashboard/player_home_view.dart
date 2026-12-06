@@ -60,10 +60,24 @@ class PlayerHomeView extends ConsumerWidget {
                           ? raw.toDate()
                           : (raw is DateTime ? raw : null);
                       final status = d.data()['status'] as String? ?? '';
-                      return time != null && time.isAfter(now) && status != 'cancelled';
+                      const inactive = {
+                        'cancelled',
+                        'cancelled_by_coach',
+                        'cancelled_by_player',
+                        'rejected',
+                        'completed',
+                      };
+                      return time != null &&
+                          time.isAfter(now) &&
+                          !inactive.contains(status);
                     }).toList();
 
-                    final nextSession = upcomingSessions.isNotEmpty ? upcomingSessions.first.data() : null;
+                    final nextSession = upcomingSessions.isNotEmpty
+                        ? <String, dynamic>{
+                            ...upcomingSessions.first.data(),
+                            'sessionId': upcomingSessions.first.id,
+                          }
+                        : null;
                     return LiveStadiumTicketHero(
                       sessionDoc: nextSession,
                       userName: user.name,
@@ -185,7 +199,7 @@ class PlayerHomeView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Coach-verified athletic training hub • Pune Grassroots Ecosystem',
+                    'Coach-verified athletic training hub • ${user.city != null && user.city!.isNotEmpty ? "${user.city} Ecosystem" : "Athletic Ecosystem"}',
                     style: AppTextStyles.caption.copyWith(color: subColor),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -257,10 +271,15 @@ class PlayerHomeView extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.cyan.withValues(alpha: 0.15),
+                  color: (isDark ? AppColors.cyan : AppColors.cyanDark)
+                      .withValues(alpha: 0.15),
                   borderRadius: AppRadius.brMd,
                 ),
-                child: const Icon(Icons.speed_rounded, color: AppColors.cyan, size: 20),
+                child: Icon(
+                  Icons.speed_rounded,
+                  color: isDark ? AppColors.cyan : AppColors.cyanDark,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: SpacingScale.s12),
               Expanded(
@@ -272,7 +291,7 @@ class PlayerHomeView extends ConsumerWidget {
                       style: AppTextStyles.captionXs.copyWith(
                         letterSpacing: 1.2,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.cyan,
+                        color: isDark ? AppColors.cyan : AppColors.cyanDark,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -287,15 +306,20 @@ class PlayerHomeView extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               TextButton.icon(
-                onPressed: () => WorkspaceNavigation.go(context, 1),
+                onPressed: () {
+                  final perfIdx = destinations.indexWhere((d) => d.id == 'performance');
+                  WorkspaceNavigation.go(context, perfIdx >= 0 ? perfIdx : 4);
+                },
                 style: TextButton.styleFrom(
                   foregroundColor: isDark ? AppColors.volt : AppColors.lightAccentVolt,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.analytics_rounded, size: 16),
-                label: const Text('View Reports', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                icon: const Icon(Icons.analytics_rounded, size: 15),
+                label: const Text('Reports', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
               ),
             ],
           ),
@@ -636,6 +660,10 @@ class PlayerHomeView extends ConsumerWidget {
                     ? rawDate.toDate()
                     : (rawDate is DateTime ? rawDate : DateTime.now());
 
+                final isDone = (data['status'] as String? ?? '') == 'completed';
+                final badgeColor = isDone
+                    ? AppColors.emerald
+                    : (isDark ? AppColors.cyan : AppColors.cyanDark);
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -649,10 +677,14 @@ class PlayerHomeView extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.emerald.withValues(alpha: 0.15),
+                          color: badgeColor.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.check_circle_rounded, color: AppColors.emerald, size: 18),
+                        child: Icon(
+                          isDone ? Icons.check_circle_rounded : Icons.event_available_rounded,
+                          color: badgeColor,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -676,15 +708,15 @@ class PlayerHomeView extends ConsumerWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.emerald.withValues(alpha: 0.12),
+                          color: badgeColor.withValues(alpha: 0.12),
                           borderRadius: AppRadius.brSm,
                         ),
-                        child: const Text(
-                          'ATTENDED',
+                        child: Text(
+                          isDone ? 'ATTENDED' : 'CONFIRMED',
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.emerald,
+                            color: badgeColor,
                           ),
                         ),
                       ),
@@ -708,12 +740,12 @@ class PlayerHomeView extends ConsumerWidget {
     Color subColor,
   ) {
     final sports = [
-      (title: 'Badminton', icon: Icons.sports_tennis_rounded, count: '14 Specialists', color: AppColors.cyan),
-      (title: 'Cricket', icon: Icons.sports_cricket_rounded, count: '28 Coaches', color: AppColors.orange),
-      (title: 'Football', icon: Icons.sports_soccer_rounded, count: '19 Coaches', color: AppColors.emerald),
-      (title: 'Swimming', icon: Icons.pool_rounded, count: '8 Certified', color: AppColors.cyan),
-      (title: 'Tennis', icon: Icons.sports_baseball_rounded, count: '11 Coaches', color: AppColors.gold),
-      (title: 'Athletics', icon: Icons.directions_run_rounded, count: '7 Trainers', color: AppColors.purple),
+      (title: 'Badminton', icon: Icons.sports_tennis_rounded, count: 'Browse Coaches', color: isDark ? AppColors.cyan : AppColors.cyanDark),
+      (title: 'Cricket', icon: Icons.sports_cricket_rounded, count: 'Browse Coaches', color: AppColors.orange),
+      (title: 'Football', icon: Icons.sports_soccer_rounded, count: 'Browse Coaches', color: AppColors.emerald),
+      (title: 'Swimming', icon: Icons.pool_rounded, count: 'Browse Coaches', color: isDark ? AppColors.cyan : AppColors.cyanDark),
+      (title: 'Tennis', icon: Icons.sports_baseball_rounded, count: 'Browse Coaches', color: isDark ? AppColors.gold : AppColors.warning),
+      (title: 'Athletics', icon: Icons.directions_run_rounded, count: 'Browse Coaches', color: AppColors.purple),
     ];
 
     return Column(
@@ -737,7 +769,7 @@ class PlayerHomeView extends ConsumerWidget {
                   : (s.color == AppColors.volt ? AppColors.lightAccentVolt : s.color);
 
               return InkWell(
-                onTap: () => context.push('/coach-discovery'),
+                onTap: () => context.push('/coach-discovery?sport=${Uri.encodeComponent(s.title)}'),
                 borderRadius: AppRadius.brLg,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

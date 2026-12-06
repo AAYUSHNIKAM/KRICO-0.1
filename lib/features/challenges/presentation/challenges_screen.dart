@@ -179,13 +179,14 @@ class _ChallengesScreenState extends ConsumerState<ChallengesScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFCCFF00).withValues(alpha: 0.15),
+                              color: (isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary)
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               '$value ${challenge.metricUnit}',
-                              style: const TextStyle(
-                                color: Color(0xFFCCFF00),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 12,
                               ),

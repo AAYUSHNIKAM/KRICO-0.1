@@ -20,14 +20,24 @@ class AdminDashboard extends ConsumerWidget {
             padding: EdgeInsets.all(SpacingScale.s16),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                const AdminStatsSection(),
-                SizedBox(height: SpacingScale.s24),
-                const AdminTasksSection(),
-                SizedBox(height: SpacingScale.s24),
-                const AdminVenueForm(),
-                SizedBox(height: SpacingScale.s24),
-                const AdminCouponSection(),
-                SizedBox(height: SpacingScale.s32),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const AdminStatsSection(),
+                        SizedBox(height: SpacingScale.s24),
+                        const AdminTasksSection(),
+                        SizedBox(height: SpacingScale.s24),
+                        const AdminVenueForm(),
+                        SizedBox(height: SpacingScale.s24),
+                        const AdminCouponSection(),
+                        SizedBox(height: SpacingScale.s32),
+                      ],
+                    ),
+                  ),
+                ),
               ]),
             ),
           ),

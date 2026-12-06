@@ -97,11 +97,11 @@ class NotificationsScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s16, vertical: SpacingScale.s4),
                           child: Row(
                             children: [
-                              Text('$unreadCount unread', style: AppTextStyles.label.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              Text('$unreadCount unread', style: AppTextStyles.label.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary, fontWeight: FontWeight.w600)),
                               const Spacer(),
                               GestureDetector(
                                 onTap: () => _markAllRead(context, ref, userId),
-                                child: Text('Mark all read', style: AppTextStyles.buttonSm.copyWith(color: AppColors.primary)),
+                                child: Text('Mark all read', style: AppTextStyles.buttonSm.copyWith(color: isDark ? AppColors.primary : AppColors.lightPrimary)),
                               ),
                             ],
                           ),

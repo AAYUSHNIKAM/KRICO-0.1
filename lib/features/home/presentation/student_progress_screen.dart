@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../design_system/colors/app_colors.dart';
 import '../../../design_system/radius/radius.dart';
 import '../../../design_system/spacing/spacing_scale.dart';
@@ -13,6 +14,8 @@ import '../../../design_system/widgets/surfaces/progress_bar_widget.dart';
 import '../../../models/certificate_model.dart';
 import '../../../models/gamification_model.dart';
 import '../../../models/player_model.dart';
+import '../../../models/user_model.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../services/progress_and_gamification_service.dart';
 import '../../../services/providers.dart';
 import '../../profile/presentation/widgets/certificate_viewer_dialog.dart';
@@ -68,6 +71,14 @@ class StudentProgressScreen extends ConsumerWidget {
     final points = player?.points ?? 0;
     final levelModel = LevelModel.getLevel(points);
 
+    final currentUid = ref.watch(authStateProvider).asData?.value?.uid;
+    final currentUserProfile = currentUid != null
+        ? ref.watch(userProfileProvider(currentUid)).asData?.value
+        : null;
+    final canCoachEdit = currentUid != null &&
+        currentUserProfile?.role == UserRole.coach &&
+        (coachId.isEmpty || coachId == currentUid);
+
     return Scaffold(
       body: Container(
         color: isDark ? AppColors.surface : AppColors.lightSurface,
@@ -87,8 +98,9 @@ class StudentProgressScreen extends ConsumerWidget {
                 playerId: playerId,
                 player: player,
                 levelModel: levelModel,
-                onUpdateReadiness: (newStatus) =>
-                    _updateReadiness(context, ref, newStatus),
+                onUpdateReadiness: canCoachEdit
+                    ? (newStatus) => _updateReadiness(context, ref, newStatus)
+                    : null,
               ),
             ),
             SliverToBoxAdapter(
@@ -106,18 +118,19 @@ class StudentProgressScreen extends ConsumerWidget {
                   logs: logs,
                 ),
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: padH, vertical: SpacingScale.s12),
-                child: PrimaryButton(
-                  label: 'Log 30-Second Evaluation',
-                  icon: Icons.assignment_turned_in_rounded,
-                  expanded: true,
-                  onPressed: () => _openEvaluationSheet(context, ref, player),
+            if (canCoachEdit)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: padH, vertical: SpacingScale.s12),
+                  child: PrimaryButton(
+                    label: 'Log 30-Second Evaluation',
+                    icon: Icons.assignment_turned_in_rounded,
+                    expanded: true,
+                    onPressed: () => _openEvaluationSheet(context, ref, player),
+                  ),
                 ),
               ),
-            ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -150,7 +163,7 @@ class StudentProgressScreen extends ConsumerWidget {
                   final log = logs[index];
                   return _SessionLogCard(
                     log: log,
-                    onDelete: () => _confirmDelete(context, ref, log),
+                    onDelete: canCoachEdit ? () => _confirmDelete(context, ref, log) : null,
                   );
                 },
                 childCount: logs.length,
@@ -261,7 +274,7 @@ class _StudentSummaryCard extends StatelessWidget {
   final String playerId;
   final PlayerModel? player;
   final LevelModel levelModel;
-  final ValueChanged<String> onUpdateReadiness;
+  final ValueChanged<String>? onUpdateReadiness;
 
   @override
   Widget build(BuildContext context) {
@@ -306,26 +319,13 @@ class _StudentSummaryCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: AppRadius.brLg,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: avatarUrl != null && avatarUrl.isNotEmpty
-                      ? Image.network(avatarUrl, fit: BoxFit.cover)
-                      : Center(
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
+                UserAvatar(
+                  userId: playerId,
+                  name: name,
+                  photoUrl: avatarUrl,
+                  size: 60,
+                  radius: AppRadius.lg,
+                  readOnly: true,
                 ),
                 const SizedBox(width: SpacingScale.s16),
                 Expanded(
@@ -570,7 +570,7 @@ class _StudentSummaryCard extends StatelessWidget {
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    onUpdateReadiness(status);
+                    onUpdateReadiness?.call(status);
                   },
                 ),
             ],
@@ -959,10 +959,10 @@ class _PersonalBestsAndDrillsCard extends StatelessWidget {
 }
 
 class _SessionLogCard extends StatelessWidget {
-  const _SessionLogCard({required this.log, required this.onDelete});
+  const _SessionLogCard({required this.log, this.onDelete});
 
   final Map<String, dynamic> log;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1340,11 +1340,24 @@ class _LogSessionEvaluationSheetState
         pbMap[_pbMetricNameCtrl.text.trim()] = val;
       }
 
+      final effectiveCoachId = widget.coachId.isNotEmpty
+          ? widget.coachId
+          : (ref.read(authStateProvider).asData?.value?.uid ?? '');
+      final coachProfile = effectiveCoachId.isNotEmpty
+          ? ref.read(coachProvider(effectiveCoachId)).asData?.value
+          : null;
+      final coachUser = effectiveCoachId.isNotEmpty
+          ? ref.read(userProfileProvider(effectiveCoachId)).asData?.value
+          : null;
+      final coachDisplayName = (coachProfile?.name.isNotEmpty == true)
+          ? coachProfile!.name
+          : ((coachUser?.name.isNotEmpty == true) ? coachUser!.name : 'Coach');
+
       final result = await ref
           .read(progressAndGamificationServiceProvider)
           .logSessionProgress(
-            coachId: widget.coachId,
-            coachName: 'Lead Coach',
+            coachId: effectiveCoachId,
+            coachName: coachDisplayName,
             playerId: widget.playerId,
             playerName: widget.playerName,
             sport: widget.sport,
@@ -1462,7 +1475,7 @@ class _LogSessionEvaluationSheetState
             ),
             const SizedBox(height: SpacingScale.s4),
             Text(
-              'Evaluate \ • XP awarded strictly adheres to non-inflated limits (Max 10 XP coach rating).',
+              'Evaluate ${widget.playerName} • XP awarded strictly adheres to non-inflated limits (Max 10 XP coach rating).',
               style: AppTextStyles.bodySm.copyWith(color: textSecondary),
             ),
             const SizedBox(height: SpacingScale.s16),

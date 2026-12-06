@@ -84,10 +84,22 @@ class PageHero extends StatelessWidget {
 
   Widget _buildHero(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseBg = backgroundColor ??
+        (gradientColors?.first ??
+            (isDark ? AppColors.surfaceSecondary : AppColors.heroLightCta));
+    final isLightSurface =
+        ThemeData.estimateBrightnessForColor(baseBg) == Brightness.light;
+    final defaultTitleColor =
+        isLightSurface ? AppColors.lightTextPrimary : Colors.white;
+    final defaultSubColor =
+        isLightSurface ? AppColors.lightTextSecondary : Colors.white70;
+
     return SliverAppBar(
       expandedHeight: expandedHeight,
       pinned: true,
       stretch: stretch,
+      backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+      foregroundColor: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
       actions: actions,
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
@@ -104,10 +116,9 @@ class PageHero extends StatelessWidget {
                     : LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.primary,
-                          isDark ? AppColors.surface : AppColors.lightSurface,
-                        ],
+                        colors: isDark
+                            ? [AppColors.surfaceSecondary, AppColors.surface]
+                            : [AppColors.heroLightCta, const Color(0xFF2F372B)],
                       )),
           ),
           padding: EdgeInsets.fromLTRB(
@@ -123,7 +134,7 @@ class PageHero extends StatelessWidget {
               Text(
                 title,
                 style: AppTextStyles.heading2.copyWith(
-                  color: titleColor ?? Colors.white,
+                  color: titleColor ?? defaultTitleColor,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -132,7 +143,7 @@ class PageHero extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: AppTextStyles.body.copyWith(
-                      color: subtitleColor ?? Colors.white70),
+                      color: subtitleColor ?? defaultSubColor),
                 ),
               ],
               if (heroExtra != null) ...heroExtra!,

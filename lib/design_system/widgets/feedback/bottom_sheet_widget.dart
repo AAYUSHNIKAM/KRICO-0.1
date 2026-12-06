@@ -20,7 +20,7 @@ class AppBottomSheet {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
-      barrierColor: AppColors.overlay,
+      barrierColor: isDark ? AppColors.overlay : AppColors.lightOverlay,
       builder: (ctx) => Container(
         height: height,
         decoration: BoxDecoration(

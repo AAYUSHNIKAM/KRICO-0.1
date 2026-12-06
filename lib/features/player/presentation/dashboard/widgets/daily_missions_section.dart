@@ -144,7 +144,9 @@ class _MissionsContentState extends ConsumerState<_MissionsContent> {
                 Text('Mission Complete! +$missionXp XP Awarded'),
               ],
             ),
-            backgroundColor: const Color(0xFF0F172A),
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF0F172A)
+                : AppColors.heroLightCta,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
             duration: const Duration(seconds: 2),
@@ -394,7 +396,7 @@ class _MissionTileState extends State<_MissionTile> {
                             size: 18,
                             color: widget.isCompleted
                                 ? AppColors.emerald
-                                : AppColors.primary,
+                                : (isDark ? AppColors.primary : AppColors.lightPrimary),
                           ),
                   ),
                   const SizedBox(width: SpacingScale.s12),
@@ -446,12 +448,16 @@ class _MissionTileState extends State<_MissionTile> {
                       duration: DurationTokens.fast,
                       padding: const EdgeInsets.symmetric(horizontal: SpacingScale.s10, vertical: SpacingScale.s6),
                       decoration: BoxDecoration(
-                        color: _hovered ? AppColors.primaryHover : AppColors.primary,
+                        color: isDark
+                            ? (_hovered ? AppColors.primaryHover : AppColors.primary)
+                            : (_hovered ? AppColors.lightPrimaryHover : AppColors.heroLightCta),
                         borderRadius: AppRadius.brLg,
                       ),
                       child: Text(
                         widget.mission.actionLabel,
-                        style: AppTextStyles.buttonSm.copyWith(color: Colors.white),
+                        style: AppTextStyles.buttonSm.copyWith(
+                          color: isDark ? AppColors.heroDarkCtaText : Colors.white,
+                        ),
                       ),
                     ),
                   ],

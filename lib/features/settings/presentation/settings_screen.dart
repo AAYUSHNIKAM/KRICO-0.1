@@ -117,10 +117,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
 
 
-  Future<void> _pickAndUploadPhoto(BuildContext context, String uid) async {
+  Future<String?> _pickAndUploadPhoto(BuildContext context, String uid) async {
     try {
       final bytes = await ref.read(mediaUploadServiceProvider).pickCompressedImage();
-      if (bytes == null) return;
+      if (bytes == null) return null;
       // uploading
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -133,6 +133,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       ref.invalidate(authStateProvider);
       ref.invalidate(publicUserProfileProvider(uid));
+      final updatedSnap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final updatedUrl = updatedSnap.data()?['photoUrl'] as String?;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -141,6 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       }
+      return updatedUrl;
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -150,8 +153,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       }
-    } finally {
-      // done
+      return null;
     }
   }
 
@@ -187,11 +189,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                       shape: BoxShape.circle,
                       border: Border.all(color: isDark ? AppColors.card : AppColors.lightCard, width: 2),
                     ),
-                    child: const Icon(Icons.camera_alt_rounded, size: 11, color: Colors.black),
+                    child: Icon(Icons.camera_alt_rounded, size: 11, color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText),
                   ),
                 ),
               ],
@@ -317,80 +319,126 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
         final textSecondary = isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
         final fieldBg = isDark ? AppColors.surface : AppColors.lightSurfaceSecondary;
+        String? livePhotoUrl = userModel.photoUrl;
+        bool isUploadingPhoto = false;
 
         return StatefulBuilder(
           builder: (ctx, setSheetState) => Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: MediaQuery.of(ctx).size.height * 0.88,
+              ),
               child: Container(
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: AppRadius.top(SpacingScale.s20),
                   border: Border(top: BorderSide(color: borderColor, width: 0.5)),
                 ),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              left: SpacingScale.s20,
-              right: SpacingScale.s20,
-              top: SpacingScale.s20,
-            ),
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40, height: 4,
-                    decoration: BoxDecoration(
-                      color: borderColor,
-                      borderRadius: AppRadius.brFull,
-                    ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(ctx).viewInsets.bottom + SpacingScale.s12,
+                    left: SpacingScale.s20,
+                    right: SpacingScale.s20,
+                    top: SpacingScale.s20,
                   ),
-                  const SizedBox(height: SpacingScale.s20),
-                  Text('Edit Profile',
-                      style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: SpacingScale.s16),
-                  Center(
-                    child: GestureDetector(
-                      onTap: () async {
-                        await _pickAndUploadPhoto(context, userModel.uid);
-                        setSheetState(() {});
-                      },
-                      child: Stack(
-                        children: [
-                          UserAvatar(
-                            userId: userModel.uid,
-                            name: userModel.name,
-                            photoUrl: userModel.photoUrl,
-                            size: 64,
-                            readOnly: true,
-                            backgroundColor: AppColors.primary,
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 40, height: 4,
+                          decoration: BoxDecoration(
+                            color: borderColor,
+                            borderRadius: AppRadius.brFull,
                           ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.camera_alt_rounded, size: 14, color: Colors.black),
+                        ),
+                        const SizedBox(height: SpacingScale.s20),
+                        Text('Edit Profile',
+                            style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: SpacingScale.s16),
+                        Center(
+                          child: GestureDetector(
+                            onTap: isUploadingPhoto
+                                ? null
+                                : () async {
+                                    setSheetState(() => isUploadingPhoto = true);
+                                    final newUrl = await _pickAndUploadPhoto(context, userModel.uid);
+                                    if (ctx.mounted) {
+                                      setSheetState(() {
+                                        if (newUrl != null && newUrl.isNotEmpty) {
+                                          livePhotoUrl = newUrl;
+                                        }
+                                        isUploadingPhoto = false;
+                                      });
+                                    }
+                                  },
+                            child: Stack(
+                              children: [
+                                UserAvatar(
+                                  userId: userModel.uid,
+                                  name: userModel.name,
+                                  photoUrl: livePhotoUrl,
+                                  size: 64,
+                                  readOnly: true,
+                                  backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: isUploadingPhoto
+                                        ? SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                                            ),
+                                          )
+                                        : Icon(
+                                            Icons.camera_alt_rounded,
+                                            size: 14,
+                                            color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                                          ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton.icon(
-                    onPressed: () async {
-                      await _pickAndUploadPhoto(context, userModel.uid);
-                      setSheetState(() {});
-                    },
-                    icon: const Icon(Icons.photo_camera_rounded, size: 14, color: AppColors.primary),
-                    label: const Text('Change Profile Picture', style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w700)),
-                  ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton.icon(
+                          onPressed: isUploadingPhoto
+                              ? null
+                              : () async {
+                                  setSheetState(() => isUploadingPhoto = true);
+                                  final newUrl = await _pickAndUploadPhoto(context, userModel.uid);
+                                  if (ctx.mounted) {
+                                    setSheetState(() {
+                                      if (newUrl != null && newUrl.isNotEmpty) {
+                                        livePhotoUrl = newUrl;
+                                      }
+                                      isUploadingPhoto = false;
+                                    });
+                                  }
+                                },
+                          icon: Icon(Icons.photo_camera_rounded, size: 14, color: isDark ? AppColors.primary : AppColors.lightPrimary),
+                          label: Text(
+                            isUploadingPhoto ? 'Uploading Picture...' : 'Change Profile Picture',
+                            style: TextStyle(
+                              color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                   const SizedBox(height: SpacingScale.s16),
                   _EditField(controller: nameCtrl, label: 'Name', fieldBg: fieldBg, borderColor: borderColor, textPrimary: textPrimary, textSecondary: textSecondary, validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null),
                   const SizedBox(height: SpacingScale.s12),
@@ -410,10 +458,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: SportsRegistry.sports.take(15).map((s) {
+                      children: SportsRegistry.sports.map((s) {
                         final isSel = coachSports.contains(s.name);
+                        final chipColor = isDark ? AppColors.primary : AppColors.lightPrimary;
                         return FilterChip(
-                          label: Text(' '),
+                          label: Text(s.name),
                           selected: isSel,
                           onSelected: (val) {
                             setSheetState(() {
@@ -424,8 +473,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               }
                             });
                           },
-                          selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                          checkmarkColor: AppColors.primary,
+                          selectedColor: chipColor.withValues(alpha: 0.16),
+                          checkmarkColor: chipColor,
                         );
                       }).toList(),
                     ),
@@ -524,13 +573,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  },
-);
-}
+                ),
+              ),
+            ),
+            ),
+          );
+        },
+      );
+    }
 
   void _showVerifyEmail(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -643,123 +693,128 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) => Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              ),
               child: Container(
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: AppRadius.top(SpacingScale.s20),
                   border: Border(top: BorderSide(color: borderColor, width: 0.5)),
                 ),
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              left: SpacingScale.s20,
-              right: SpacingScale.s20,
-              top: SpacingScale.s20,
-            ),
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40, height: 4,
-                    decoration: BoxDecoration(
-                      color: borderColor,
-                      borderRadius: AppRadius.brFull,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(ctx).viewInsets.bottom + SpacingScale.s12,
+                    left: SpacingScale.s20,
+                    right: SpacingScale.s20,
+                    top: SpacingScale.s20,
+                  ),
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 40, height: 4,
+                          decoration: BoxDecoration(
+                            color: borderColor,
+                            borderRadius: AppRadius.brFull,
+                          ),
+                        ),
+                        const SizedBox(height: SpacingScale.s20),
+                        Text('Change Password',
+                            style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: SpacingScale.s24),
+                        _EditField(
+                          controller: currentCtrl,
+                          label: 'Current Password',
+                          fieldBg: fieldBg,
+                          borderColor: borderColor,
+                          textPrimary: textPrimary,
+                          textSecondary: textSecondary,
+                          keyboardType: TextInputType.visiblePassword,
+                          obscureText: true,
+                          validator: (v) => (v == null || v.isEmpty) ? 'Current password is required' : null,
+                        ),
+                        const SizedBox(height: SpacingScale.s12),
+                        _EditField(
+                          controller: newCtrl,
+                          label: 'New Password',
+                          fieldBg: fieldBg,
+                          borderColor: borderColor,
+                          textPrimary: textPrimary,
+                          textSecondary: textSecondary,
+                          keyboardType: TextInputType.visiblePassword,
+                          obscureText: true,
+                          validator: (v) {
+                            if (v == null || v.length < 6) return 'At least 6 characters';
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: SpacingScale.s12),
+                        _EditField(
+                          controller: confirmCtrl,
+                          label: 'Confirm New Password',
+                          fieldBg: fieldBg,
+                          borderColor: borderColor,
+                          textPrimary: textPrimary,
+                          textSecondary: textSecondary,
+                          keyboardType: TextInputType.visiblePassword,
+                          obscureText: true,
+                          validator: (v) => (v != newCtrl.text) ? 'Passwords do not match' : null,
+                        ),
+                        const SizedBox(height: SpacingScale.s24),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _SaveButton(
+                            isSaving: isSaving,
+                            onPressed: () async {
+                              if (!formKey.currentState!.validate()) return;
+                              setSheetState(() => isSaving = true);
+                              try {
+                                await ref
+                                    .read(authServiceProvider)
+                                    .updatePassword(currentCtrl.text, newCtrl.text);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text('Password updated successfully'),
+                                      backgroundColor: AppColors.success,
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setSheetState(() => isSaving = false);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update password: $e'),
+                                      backgroundColor: AppColors.danger,
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: SpacingScale.s20),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: SpacingScale.s20),
-                  Text('Change Password',
-                      style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: SpacingScale.s24),
-                  _EditField(
-                    controller: currentCtrl,
-                    label: 'Current Password',
-                    fieldBg: fieldBg,
-                    borderColor: borderColor,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    keyboardType: TextInputType.visiblePassword,
-                    obscureText: true,
-                    validator: (v) => (v == null || v.isEmpty) ? 'Current password is required' : null,
-                  ),
-                  const SizedBox(height: SpacingScale.s12),
-                  _EditField(
-                    controller: newCtrl,
-                    label: 'New Password',
-                    fieldBg: fieldBg,
-                    borderColor: borderColor,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    keyboardType: TextInputType.visiblePassword,
-                    obscureText: true,
-                    validator: (v) {
-                      if (v == null || v.length < 6) return 'At least 6 characters';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: SpacingScale.s12),
-                  _EditField(
-                    controller: confirmCtrl,
-                    label: 'Confirm New Password',
-                    fieldBg: fieldBg,
-                    borderColor: borderColor,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    keyboardType: TextInputType.visiblePassword,
-                    obscureText: true,
-                    validator: (v) => (v != newCtrl.text) ? 'Passwords do not match' : null,
-                  ),
-                  const SizedBox(height: SpacingScale.s24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: _SaveButton(
-                      isSaving: isSaving,
-                      onPressed: () async {
-                        if (!formKey.currentState!.validate()) return;
-                        setSheetState(() => isSaving = true);
-                        try {
-                          await ref
-                              .read(authServiceProvider)
-                              .updatePassword(currentCtrl.text, newCtrl.text);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Password updated successfully'),
-                                backgroundColor: AppColors.success,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          setSheetState(() => isSaving = false);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Failed to update password: $e'),
-                                backgroundColor: AppColors.danger,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: SpacingScale.s20),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  },
-);
-}
+            ),
+          );
+        },
+      );
+    }
 
   void _showHelp(BuildContext context) {
     _showInfoDialog(context, 'Help Center',
@@ -841,13 +896,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _showNotificationPreferences(BuildContext context, UserModel userModel) {
+  Future<void> _showNotificationPreferences(BuildContext context, UserModel userModel) async {
     bool bookingAlerts = true;
     bool chatAlerts = true;
     bool trainingMilestones = true;
     bool academyAnnouncements = true;
     bool soundHaptics = true;
 
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userModel.uid)
+          .get();
+      final prefs = doc.data()?['notificationPreferences'] as Map<String, dynamic>?;
+      if (prefs != null) {
+        bookingAlerts = prefs['bookingAlerts'] as bool? ?? true;
+        chatAlerts = prefs['chatAlerts'] as bool? ?? true;
+        trainingMilestones = prefs['trainingMilestones'] as bool? ?? true;
+        academyAnnouncements = prefs['academyAnnouncements'] as bool? ?? true;
+        soundHaptics = prefs['soundHaptics'] as bool? ?? true;
+      }
+    } catch (_) {}
+
+    if (!context.mounted) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -862,33 +933,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return StatefulBuilder(
           builder: (ctx, setSheetState) => Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
+              constraints: BoxConstraints(
+                maxWidth: 540,
+                maxHeight: MediaQuery.of(ctx).size.height * 0.88,
+              ),
               child: Container(
-                padding: const EdgeInsets.all(SpacingScale.s20),
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: AppRadius.top(SpacingScale.s20),
                   border: Border(top: BorderSide(color: borderColor, width: 0.5)),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40, height: 4,
-                        decoration: BoxDecoration(color: borderColor, borderRadius: AppRadius.brFull),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    SpacingScale.s20,
+                    SpacingScale.s20,
+                    SpacingScale.s20,
+                    SpacingScale.s20 + MediaQuery.of(ctx).viewInsets.bottom,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40, height: 4,
+                          decoration: BoxDecoration(color: borderColor, borderRadius: AppRadius.brFull),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: SpacingScale.s16),
-                    Row(
-                      children: [
-                        const Icon(Icons.notifications_active_rounded, color: AppColors.primary, size: 24),
-                        const SizedBox(width: SpacingScale.s12),
-                        Text('Notification Preferences',
-                            style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+                      const SizedBox(height: SpacingScale.s16),
+                      Row(
+                        children: [
+                          Icon(Icons.notifications_active_rounded, color: isDark ? AppColors.primary : AppColors.lightPrimary, size: 24),
+                          const SizedBox(width: SpacingScale.s12),
+                          Text('Notification Preferences',
+                              style: AppTextStyles.title1.copyWith(color: textPrimary, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
                     const SizedBox(height: SpacingScale.s8),
                     Text('Choose the alerts and updates you want to receive on your device.',
                         style: AppTextStyles.caption.copyWith(color: textSecondary)),
@@ -934,35 +1014,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       textSecondary: textSecondary,
                     ),
                     const SizedBox(height: SpacingScale.s20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
+                            foregroundColor: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                          ),
+                          onPressed: () async {
+                            try {
+                              await FirebaseFirestore.instance
+                                  .collection('users')
+                                  .doc(userModel.uid)
+                                  .set({
+                                'notificationPreferences': {
+                                  'bookingAlerts': bookingAlerts,
+                                  'chatAlerts': chatAlerts,
+                                  'trainingMilestones': trainingMilestones,
+                                  'academyAnnouncements': academyAnnouncements,
+                                  'soundHaptics': soundHaptics,
+                                },
+                                'updatedAt': FieldValue.serverTimestamp(),
+                              }, SetOptions(merge: true));
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: const Text('Notification preferences saved successfully!'),
+                                  backgroundColor: AppColors.success,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Failed to save notification preferences: $e'),
+                                  backgroundColor: AppColors.danger,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('Save Preferences', style: TextStyle(fontWeight: FontWeight.bold)),
                         ),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text('Notification preferences saved successfully!'),
-                              backgroundColor: AppColors.success,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: AppRadius.brLg),
-                            ),
-                          );
-                        },
-                        child: const Text('Save Preferences', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        );
+            ),
+          );
       },
     );
   }

@@ -41,7 +41,7 @@ class AcademyModel {
   final DateTime? updatedAt;
 
   factory AcademyModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data()!;
+    final data = doc.data() ?? const <String, dynamic>{};
     return AcademyModel(
       academyId: doc.id,
       name: data['name'] as String? ?? '',
@@ -51,10 +51,10 @@ class AcademyModel {
       description: data['description'] as String?,
       address: data['address'] as String?,
       city: data['city'] as String?,
-      sports: (data['sports'] as List<dynamic>?)?.cast<String>(),
+      sports: (data['sports'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
       website: data['website'] as String?,
       socialLinks: (data['socialLinks'] as Map<String, dynamic>?)
-          ?.map((k, v) => MapEntry(k, v as String)),
+          ?.map((k, v) => MapEntry(k.toString(), v?.toString() ?? '')),
       reputationPoints: (data['reputationPoints'] as num?)?.toInt() ?? 0,
       coachPlacements: (data['coachPlacements'] as num?)?.toInt() ?? 0,
       totalStudents: (data['totalStudents'] as num?)?.toInt() ?? 0,

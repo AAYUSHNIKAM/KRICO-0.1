@@ -26,7 +26,7 @@ class ParentProgressScreen extends ConsumerWidget {
           PageHero(
             title: 'Progress Reports',
             subtitle: "Track your children's growth",
-            backgroundColor: AppColors.primary,
+            backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
             expandedHeight: 120,
           ),
           SliverPadding(
@@ -78,7 +78,7 @@ class ParentProgressScreen extends ConsumerWidget {
                                 label: 'Total Children',
                                 value: players.length.toString(),
                                 icon: Icons.people_rounded,
-                                color: AppColors.primary,
+                                color: isDark ? AppColors.primary : AppColors.lightPrimary,
                                 isDark: isDark,
                               ),
                             ),
@@ -120,7 +120,7 @@ class ParentProgressScreen extends ConsumerWidget {
                                     ? '${(players.fold(0, (s, p) => s + p.points) ~/ players.length)}'
                                     : '0',
                                 icon: Icons.trending_up_rounded,
-                                color: AppColors.primary,
+                                color: isDark ? AppColors.primary : AppColors.lightPrimary,
                                 isDark: isDark,
                               ),
                             ),
@@ -249,7 +249,7 @@ class ParentProgressScreen extends ConsumerWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.primary : AppColors.primary,
+                  color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                   borderRadius: AppRadius.brLg,
                 ),
                 child: Center(
@@ -257,8 +257,8 @@ class ParentProgressScreen extends ConsumerWidget {
                     player.name.isNotEmpty
                         ? player.name[0].toUpperCase()
                         : '?',
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
                         fontSize: 20,
                         fontWeight: FontWeight.w700),
                   ),
@@ -283,8 +283,8 @@ class ParentProgressScreen extends ConsumerWidget {
                         backgroundColor: isDark
                             ? AppColors.border
                             : AppColors.lightBorder,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.primary),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                            isDark ? AppColors.primary : AppColors.lightPrimary),
                       ),
                     ),
                   ],
@@ -293,17 +293,17 @@ class ParentProgressScreen extends ConsumerWidget {
             ],
           ),
           SizedBox(height: SpacingScale.s12),
-          Row(
+          Wrap(
+            spacing: SpacingScale.s12,
+            runSpacing: SpacingScale.s6,
             children: [
               _buildMiniStat(
                   Icons.emoji_events_rounded,
                   '${player.championshipWins} Wins',
-                  AppColors.gold,
+                  isDark ? AppColors.gold : AppColors.warning,
                   isDark),
-              SizedBox(width: SpacingScale.s12),
               _buildMiniStat(Icons.stars_rounded, '${player.points} XP',
-                  AppColors.primary, isDark),
-              SizedBox(width: SpacingScale.s12),
+                  isDark ? AppColors.primary : AppColors.lightPrimary, isDark),
               _buildMiniStat(
                   Icons.trending_up_rounded,
                   player.level ?? 'Beginner',

@@ -79,7 +79,6 @@ class _CommunityContent extends StatelessWidget {
       'Speed Record Week',
     ];
     final challenge = challengeOptions[_dayOfYear() % challengeOptions.length];
-    final participants = 12 + (_dayOfYear() % 40);
 
     return Container(
       decoration: BoxDecoration(
@@ -136,14 +135,16 @@ class _CommunityContent extends StatelessWidget {
               ],
             ),
             const SizedBox(height: SpacingScale.s16),
-            _TrendingChallenge(challenge: challenge, participants: participants),
+            _TrendingChallenge(
+              challenge: challenge,
+              onTap: () => context.push('/community'),
+            ),
             const SizedBox(height: SpacingScale.s12),
             ...users.take(3).map<Widget>((doc) {
               final data = (doc as dynamic).data();
               final name = data['name'] as String? ?? 'Player';
               final city = data['city'] as String? ?? 'Nearby';
-              final role = data['role'] as String?;
-              final isPlayer = role == 'player';
+              final role = data['role'] as String? ?? 'player';
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: SpacingScale.s8),
@@ -160,18 +161,10 @@ class _CommunityContent extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           )),
                           Text(
-                            isPlayer ? '$city \u2022 Active now' : city,
+                            '$city • ${role.toUpperCase()}',
                             style: AppTextStyles.captionXs.copyWith(color: secColor),
                           ),
                         ],
-                      ),
-                    ),
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: isPlayer ? AppColors.success : AppColors.textDisabled,
-                        shape: BoxShape.circle,
                       ),
                     ),
                   ],
@@ -187,62 +180,66 @@ class _CommunityContent extends StatelessWidget {
 
 class _TrendingChallenge extends StatelessWidget {
   final String challenge;
-  final int participants;
+  final VoidCallback onTap;
 
-  const _TrendingChallenge({required this.challenge, required this.participants});
+  const _TrendingChallenge({required this.challenge, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.all(SpacingScale.s12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.emerald.withValues(alpha: 0.08),
-            AppColors.emerald.withValues(alpha: 0.02),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.brXl2,
+      child: Container(
+        padding: const EdgeInsets.all(SpacingScale.s12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              AppColors.emerald.withValues(alpha: 0.08),
+              AppColors.emerald.withValues(alpha: 0.02),
+            ],
+          ),
+          borderRadius: AppRadius.brXl2,
+          border: Border.all(
+            color: AppColors.emerald.withValues(alpha: 0.15),
+            width: 0.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.emerald.withValues(alpha: 0.12),
+                borderRadius: AppRadius.brLg,
+              ),
+              child: Icon(Icons.emoji_events_rounded, size: 20, color: AppColors.emerald),
+            ),
+            const SizedBox(width: SpacingScale.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Community Challenge', style: AppTextStyles.captionXs.copyWith(
+                    color: AppColors.emerald,
+                    fontWeight: FontWeight.w600,
+                  )),
+                  const SizedBox(height: SpacingScale.s2),
+                  Text(challenge, style: AppTextStyles.body.copyWith(
+                    color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  )),
+                  Text('Tap to join discussion', style: AppTextStyles.captionXs.copyWith(
+                    color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
+                  )),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.emerald),
           ],
         ),
-        borderRadius: AppRadius.brXl2,
-        border: Border.all(
-          color: AppColors.emerald.withValues(alpha: 0.15),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.emerald.withValues(alpha: 0.12),
-              borderRadius: AppRadius.brLg,
-            ),
-            child: Icon(Icons.emoji_events_rounded, size: 20, color: AppColors.emerald),
-          ),
-          const SizedBox(width: SpacingScale.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Trending Challenge', style: AppTextStyles.captionXs.copyWith(
-                  color: AppColors.emerald,
-                  fontWeight: FontWeight.w600,
-                )),
-                const SizedBox(height: SpacingScale.s2),
-                Text(challenge, style: AppTextStyles.body.copyWith(
-                  color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary,
-                  fontWeight: FontWeight.w600,
-                )),
-                Text('$participants participants', style: AppTextStyles.captionXs.copyWith(
-                  color: isDark ? AppColors.textTertiary : AppColors.lightTextTertiary,
-                )),
-              ],
-            ),
-          ),
-          Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.emerald),
-        ],
       ),
     );
   }

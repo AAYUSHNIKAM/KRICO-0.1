@@ -1,4 +1,5 @@
 import '../../../core/utils/auth_error_helper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -296,7 +297,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             padding: EdgeInsets.symmetric(vertical: SpacingScale.s4),
                             child: Text(
                               'Forgot Password?',
-                              style: AppTextStyles.label.copyWith(color: AppColors.primary),
+                              style: AppTextStyles.label.copyWith(
+                                color: isDark ? AppColors.primary : AppColors.lightPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -304,7 +307,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       SizedBox(height: SpacingScale.s8),
                       _GradientButton(
                         onPressed: isLoading ? null : _onLogin,
-                        isLoading: isLoading,
+                        isLoading: _isLoading,
                         child: Text(
                           'SIGN IN',
                           style: AppTextStyles.buttonLg.copyWith(
@@ -328,6 +331,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       SizedBox(height: SpacingScale.s20),
                       _GoogleSignInButton(
                         onPressed: isLoading ? null : _signInWithGoogle,
+                        isLoading: _isGoogleLoading,
                       ).animate().fadeIn(delay: 700.ms).slideY(begin: 0.2, end: 0),
                       SizedBox(height: SpacingScale.s20),
                       Wrap(
@@ -353,49 +357,50 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: SpacingScale.s20),
-                      Container(
-                        padding: const EdgeInsets.all(SpacingScale.s12),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF090A0F) : AppColors.lightSurfaceSecondary,
-                          borderRadius: AppRadius.brLg,
-                          border: Border.all(
-                            color: isDark ? const Color(0xFFCCFF00).withValues(alpha: 0.25) : AppColors.lightBorder,
-                            width: 0.8,
+                      if (kDebugMode) ...[
+                        const SizedBox(height: SpacingScale.s20),
+                        Container(
+                          padding: const EdgeInsets.all(SpacingScale.s12),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF090A0F) : AppColors.lightSurfaceSecondary,
+                            borderRadius: AppRadius.brLg,
+                            border: Border.all(
+                              color: isDark ? const Color(0xFFCCFF00).withValues(alpha: 0.25) : AppColors.lightBorder,
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.flash_on_rounded, size: 14, color: Color(0xFFCCFF00)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'PILOT TESTER QUICK ROLES',
+                                    style: AppTextStyles.captionXs.copyWith(
+                                      color: isDark ? const Color(0xFFCCFF00) : const Color(0xFF4D7C0F),
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: SpacingScale.s8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _buildQuickRolePill('Player', 'player@krico.app', 'player123', isDark),
+                                  _buildQuickRolePill('Coach', 'coach@krico.app', 'coach123', isDark),
+                                  _buildQuickRolePill('Parent', 'parent@krico.app', 'parent123', isDark),
+                                  _buildQuickRolePill('Academy', 'academy@krico.app', 'academy123', isDark),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.flash_on_rounded, size: 14, color: Color(0xFFCCFF00)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'PILOT TESTER QUICK ROLES',
-                                  style: AppTextStyles.captionXs.copyWith(
-                                    color: isDark ? const Color(0xFFCCFF00) : const Color(0xFF4D7C0F),
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: SpacingScale.s8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                _buildQuickRolePill('Player', 'player@krico.app', 'player123', isDark),
-                                _buildQuickRolePill('Coach', 'coach@krico.app', 'coach123', isDark),
-                                _buildQuickRolePill('Parent', 'parent@krico.app', 'parent123', isDark),
-                                _buildQuickRolePill('Academy', 'academy@krico.app', 'academy123', isDark),
-                                _buildQuickRolePill('Admin', 'admin@krico.app', 'admin123', isDark),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -447,7 +452,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
 class _GoogleSignInButton extends StatefulWidget {
   final VoidCallback? onPressed;
-  const _GoogleSignInButton({required this.onPressed});
+  final bool isLoading;
+  const _GoogleSignInButton({required this.onPressed, this.isLoading = false});
 
   @override
   State<_GoogleSignInButton> createState() => _GoogleSignInButtonState();
@@ -463,7 +469,7 @@ class _GoogleSignInButtonState extends State<_GoogleSignInButton> {
     final borderColor = isDark ? AppColors.border : AppColors.lightBorder;
     final textPrimary = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final hoverBg = isDark ? AppColors.hover : AppColors.lightHover;
-    final isEnabled = widget.onPressed != null;
+    final isEnabled = widget.onPressed != null && !widget.isLoading;
 
     return MouseRegion(
       onEnter: isEnabled ? (_) => setState(() => _isHovered = true) : null,
@@ -482,20 +488,29 @@ class _GoogleSignInButtonState extends State<_GoogleSignInButton> {
             ),
           ),
           child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.g_mobiledata_rounded, size: 24, color: Colors.grey),
-                SizedBox(width: SpacingScale.s8),
-                Text(
-                  'Continue with Google',
-                  style: AppTextStyles.button.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: textPrimary,
+            child: widget.isLoading
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(textPrimary),
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.g_mobiledata_rounded, size: 24, color: Colors.grey),
+                      SizedBox(width: SpacingScale.s8),
+                      Text(
+                        'Continue with Google',
+                        style: AppTextStyles.button.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

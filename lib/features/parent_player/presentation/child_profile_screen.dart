@@ -163,7 +163,7 @@ class _ChildProfileScreenState extends ConsumerState<ChildProfileScreen> {
             data: (player) => PageHero(
               title: player.name,
               subtitle: player.level ?? 'Beginner',
-              backgroundColor: AppColors.primary,
+              backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
               showPhoneHeader: true,
               phoneTitle: player.name,
               heroExtra: [
@@ -174,15 +174,15 @@ class _ChildProfileScreenState extends ConsumerState<ChildProfileScreen> {
                 ),
               ],
             ),
-            loading: () => const PageHero(
+            loading: () => PageHero(
               title: 'Child',
-              backgroundColor: AppColors.primary,
+              backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
               showPhoneHeader: true,
               phoneTitle: 'Child',
             ),
-            error: (_, _) => const PageHero(
+            error: (_, _) => PageHero(
               title: 'Child',
-              backgroundColor: AppColors.primary,
+              backgroundColor: isDark ? AppColors.primary : AppColors.lightPrimary,
               showPhoneHeader: true,
               phoneTitle: 'Child',
             ),
@@ -539,6 +539,7 @@ class _ChildProfileScreenState extends ConsumerState<ChildProfileScreen> {
             runSpacing: SpacingScale.s8,
             children: AppConstants.sportCategories.map((sport) {
               final isSelected = _selectedSports.contains(sport);
+              final accentPrimary = isDark ? AppColors.primary : AppColors.lightPrimary;
               return GestureDetector(
                 onTap: () => setState(() {
                   if (isSelected) {
@@ -555,18 +556,18 @@ class _ChildProfileScreenState extends ConsumerState<ChildProfileScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? AppColors.primary.withValues(alpha: 0.14)
+                        ? accentPrimary.withValues(alpha: 0.14)
                         : (isDark ? AppColors.surfaceSecondary : AppColors.lightSurfaceSecondary),
                     borderRadius: AppRadius.brFull,
                     border: Border.all(
-                      color: isSelected ? AppColors.primary : borderColor,
+                      color: isSelected ? accentPrimary : borderColor,
                       width: isSelected ? 1.2 : 0.5,
                     ),
                   ),
                   child: Text(
                     sport,
                     style: AppTextStyles.labelSm.copyWith(
-                      color: isSelected ? AppColors.primary : textSecondary,
+                      color: isSelected ? accentPrimary : textSecondary,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
@@ -581,24 +582,34 @@ class _ChildProfileScreenState extends ConsumerState<ChildProfileScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: SpacingScale.s12),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [AppColors.primary, AppColors.primaryLight]),
+                color: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                 borderRadius: AppRadius.brXl2,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (_isSaving)
-                    const SizedBox(
+                    SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                      ),
                     )
                   else
-                    const Icon(Icons.save_rounded, size: 18, color: Colors.white),
+                    Icon(
+                      Icons.save_rounded,
+                      size: 18,
+                      color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                    ),
                   const SizedBox(width: SpacingScale.s8),
                   Text(
                     _isSaving ? 'Saving...' : 'Save Changes',
-                    style: AppTextStyles.label.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                    style: AppTextStyles.label.copyWith(
+                      color: isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),

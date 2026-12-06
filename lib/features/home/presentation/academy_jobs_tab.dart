@@ -305,15 +305,37 @@ class AcademyJobsTab extends ConsumerWidget {
                           ),
                         ),
                         PopupMenuButton<String>(
-                          onSelected: (value) {
+                          onSelected: (value) async {
                             if (value == 'delete') {
-                              ref.read(academyServiceProvider).deleteJob(jobId);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('"$title" closed'),
-                                  backgroundColor: AppColors.success,
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  backgroundColor: isDark ? AppColors.surface : AppColors.lightSurface,
+                                  title: Text('Close Vacancy?', style: TextStyle(color: isDark ? AppColors.textPrimary : AppColors.lightTextPrimary)),
+                                  content: Text(
+                                    'Remove "$title" from active academy job listings?',
+                                    style: TextStyle(color: isDark ? AppColors.textSecondary : AppColors.lightTextSecondary),
+                                  ),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
+                                      child: const Text('Close Vacancy'),
+                                    ),
+                                  ],
                                 ),
                               );
+                              if (confirmed != true) return;
+                              await ref.read(academyServiceProvider).deleteJob(jobId);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('"$title" closed'),
+                                    backgroundColor: AppColors.success,
+                                  ),
+                                );
+                              }
                             }
                           },
                           itemBuilder: (context) => [
@@ -520,48 +542,70 @@ class AcademyJobsTab extends ConsumerWidget {
                   isDark: isDark,
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildDialogField(
-                        controller: sportController,
-                        label: 'Sport Discipline *',
-                        hint: 'e.g. Cricket, Football',
-                        isDark: isDark,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildDialogField(
-                        controller: locationController,
-                        label: 'Location *',
-                        hint: 'e.g. Mumbai / Arena A',
-                        isDark: isDark,
-                      ),
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (ctx, c) {
+                    final sportField = _buildDialogField(
+                      controller: sportController,
+                      label: 'Sport Discipline *',
+                      hint: 'e.g. Cricket, Football',
+                      isDark: isDark,
+                    );
+                    final locationField = _buildDialogField(
+                      controller: locationController,
+                      label: 'Location *',
+                      hint: 'e.g. Mumbai / Arena A',
+                      isDark: isDark,
+                    );
+                    if (c.maxWidth < 360) {
+                      return Column(
+                        children: [
+                          sportField,
+                          const SizedBox(height: 12),
+                          locationField,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: sportField),
+                        const SizedBox(width: 12),
+                        Expanded(child: locationField),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildDialogField(
-                        controller: salaryController,
-                        label: 'Compensation',
-                        hint: 'e.g. ₹45,000/mo or Negotiable',
-                        isDark: isDark,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildDialogField(
-                        controller: experienceController,
-                        label: 'Experience Required',
-                        hint: 'e.g. 2+ Years / Certified',
-                        isDark: isDark,
-                      ),
-                    ),
-                  ],
+                LayoutBuilder(
+                  builder: (ctx, c) {
+                    final salaryField = _buildDialogField(
+                      controller: salaryController,
+                      label: 'Compensation',
+                      hint: 'e.g. ₹45,000/mo or Negotiable',
+                      isDark: isDark,
+                    );
+                    final expField = _buildDialogField(
+                      controller: experienceController,
+                      label: 'Experience Required',
+                      hint: 'e.g. 2+ Years / Certified',
+                      isDark: isDark,
+                    );
+                    if (c.maxWidth < 360) {
+                      return Column(
+                        children: [
+                          salaryField,
+                          const SizedBox(height: 12),
+                          expField,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: salaryField),
+                        const SizedBox(width: 12),
+                        Expanded(child: expField),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 _buildDialogField(
@@ -610,11 +654,20 @@ class AcademyJobsTab extends ConsumerWidget {
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
-                          onTap: () {
-                            if (titleController.text.trim().isNotEmpty &&
-                                sportController.text.trim().isNotEmpty &&
-                                locationController.text.trim().isNotEmpty) {
-                              service.postJob(
+                          onTap: () async {
+                            if (titleController.text.trim().isEmpty ||
+                                sportController.text.trim().isEmpty ||
+                                locationController.text.trim().isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Please fill in Job Title, Sport Discipline, and Location.'),
+                                  backgroundColor: AppColors.danger,
+                                ),
+                              );
+                              return;
+                            }
+                            try {
+                              await service.postJob(
                                 academyId: academyId,
                                 title: titleController.text.trim(),
                                 sport: sportController.text.trim(),
@@ -628,13 +681,24 @@ class AcademyJobsTab extends ConsumerWidget {
                                 description: descController.text.trim(),
                                 perks: perksController.text.trim(),
                               );
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Vacancy "${titleController.text.trim()}" published!'),
-                                  backgroundColor: AppColors.success,
-                                ),
-                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Vacancy "${titleController.text.trim()}" published!'),
+                                    backgroundColor: AppColors.success,
+                                  ),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to publish vacancy: $e'),
+                                    backgroundColor: AppColors.danger,
+                                  ),
+                                );
+                              }
                             }
                           },
                           child: Container(
@@ -1255,22 +1319,31 @@ class _ApplicantRow extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              _StatusBadge(status: status),
-              const SizedBox(width: 8),
-              if ((data['coachId'] as String? ?? '').isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => context.push('/profile/${data['coachId']}'),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  icon: const Icon(Icons.account_circle_outlined, size: 14, color: AppColors.cyan),
-                  label: const Text('View Coach', style: TextStyle(fontSize: 11, color: AppColors.cyan, fontWeight: FontWeight.w700)),
-                ),
-              const Spacer(),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _StatusBadge(status: status),
+                  if ((data['coachId'] as String? ?? '').isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => context.push('/profile/${data['coachId']}'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(Icons.account_circle_outlined, size: 14, color: isDark ? AppColors.cyan : AppColors.lightPrimary),
+                      label: Text('View Coach', style: TextStyle(fontSize: 11, color: isDark ? AppColors.cyan : AppColors.lightPrimary, fontWeight: FontWeight.w700)),
+                    ),
+                ],
+              ),
               _StatusDropdown(
                 applicationId: applicationId,
                 currentStatus: status,
@@ -1399,19 +1472,32 @@ class _StatusDropdown extends ConsumerWidget {
     ];
 
     return PopupMenuButton<String>(
-      onSelected: (newStatus) {
-        if (newStatus == 'accepted') {
-          ref.read(academyServiceProvider).acceptApplicationAndAssignCoach(applicationId, academyId);
-        } else {
-          ref.read(academyServiceProvider).updateApplicationStatus(applicationId, newStatus);
+      onSelected: (newStatus) async {
+        try {
+          if (newStatus == 'accepted') {
+            await ref.read(academyServiceProvider).acceptApplicationAndAssignCoach(applicationId, academyId);
+          } else {
+            await ref.read(academyServiceProvider).updateApplicationStatus(applicationId, newStatus);
+          }
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Status updated to ${_capitalize(newStatus)}'),
+                backgroundColor: _statusColor(newStatus),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Failed to update status: $e'),
+                backgroundColor: AppColors.danger,
+              ),
+            );
+          }
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Status updated to ${_capitalize(newStatus)}'),
-            backgroundColor: _statusColor(newStatus),
-            duration: const Duration(seconds: 2),
-          ),
-        );
       },
       itemBuilder: (context) => statuses
           .where((s) => s != currentStatus)

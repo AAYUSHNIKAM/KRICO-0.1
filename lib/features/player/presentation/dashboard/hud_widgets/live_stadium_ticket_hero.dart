@@ -6,6 +6,7 @@ import 'package:sports_app/design_system/colors/app_colors.dart';
 import 'package:sports_app/design_system/radius/radius.dart';
 import 'package:sports_app/design_system/spacing/spacing_scale.dart';
 import 'package:sports_app/design_system/typography/text_styles.dart';
+import 'package:sports_app/features/schedule/data/session_qr_service.dart';
 
 class LiveStadiumTicketHero extends StatelessWidget {
   const LiveStadiumTicketHero({
@@ -30,6 +31,12 @@ class LiveStadiumTicketHero extends StatelessWidget {
       return _buildNoUpcomingBookingCard(context, isDark, cardBg, borderColor, textColor, subColor);
     }
 
+    final sessionId = sessionDoc?['sessionId'] as String? ??
+        sessionDoc?['id'] as String? ??
+        '';
+    final coachId = sessionDoc?['coachId'] as String? ?? '';
+    final playerId = sessionDoc?['playerId'] as String? ?? '';
+    final checkInOtp = sessionDoc?['checkInOtp'] as String? ?? '';
     final sport = sessionDoc?['sport'] as String? ?? 'Training Session';
     final venue = sessionDoc?['venue'] as String? ?? 'Assigned Sports Complex';
     final coach = sessionDoc?['coachName'] as String? ?? 'Coach';
@@ -230,7 +237,15 @@ class LiveStadiumTicketHero extends StatelessWidget {
                       runSpacing: 10,
                       children: [
                         ElevatedButton.icon(
-                          onPressed: () => _showGatePassModal(context, sport, venue, dateTime),
+                          onPressed: () => _showGatePassModal(
+                            context,
+                            sessionId: sessionId,
+                            coachId: coachId,
+                            playerId: playerId,
+                            sport: sport,
+                            checkInOtp: checkInOtp,
+                            time: dateTime,
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDark ? AppColors.volt : AppColors.heroLightCta,
                             foregroundColor: isDark ? AppColors.midnightObsidian : AppColors.heroLightCtaText,
@@ -267,7 +282,29 @@ class LiveStadiumTicketHero extends StatelessWidget {
     );
   }
 
-  void _showGatePassModal(BuildContext context, String sport, String venue, DateTime time) {
+  void _showGatePassModal(
+    BuildContext context, {
+    required String sessionId,
+    required String coachId,
+    required String playerId,
+    required String sport,
+    required String checkInOtp,
+    required DateTime time,
+  }) {
+    final resolvedPin = checkInOtp.isNotEmpty
+        ? checkInOtp
+        : (sessionId.isNotEmpty ? SessionQrService.getQuickPin(sessionId) : '');
+    final qrData = sessionId.isNotEmpty
+        ? SessionQrService.generateSessionQrPayload(
+            sessionId: sessionId,
+            coachId: coachId,
+            playerId: playerId,
+            sport: sport,
+          )
+        : 'KRICO-PASS-$userName-${time.millisecondsSinceEpoch}';
+    final displayPin = resolvedPin.length == 6
+        ? '${resolvedPin.substring(0, 3)} - ${resolvedPin.substring(3)}'
+        : (resolvedPin.isNotEmpty ? resolvedPin : 'N/A');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -324,7 +361,7 @@ class LiveStadiumTicketHero extends StatelessWidget {
                   ],
                 ),
                 child: QrImageView(
-                  data: 'KRICO-PASS-$userName-${time.millisecondsSinceEpoch}',
+                  data: qrData,
                   version: QrVersions.auto,
                   size: 180,
                   backgroundColor: Colors.white,
@@ -342,7 +379,7 @@ class LiveStadiumTicketHero extends StatelessWidget {
                   children: [
                     const Text('MANUAL ENTRY PIN: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
                     Text(
-                      '829 - 410',
+                      displayPin,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w900,

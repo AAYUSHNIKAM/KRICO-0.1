@@ -42,6 +42,12 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
   }
 
   @override
+  void dispose() {
+    _rateController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = isDark ? Colors.white : AppColors.lightTextPrimary;
@@ -176,6 +182,10 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
                               });
                             }, isDark),
                             _buildPresetChip('Clear', () {
+                              if (_selectedDate != null && AvailabilityService.isWithin24Hours(_selectedDate!)) {
+                                _showSnack('Cannot clear slots within 24 hours of session start.', AppColors.danger);
+                                return;
+                              }
                               setState(() {
                                 _selectedSlots.clear();
                               });
@@ -715,7 +725,7 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('✅ Session rate successfully updated to ₹\ / session!'),
+                          content: Text('✅ Session rate successfully updated to ₹${newRate.toInt()} / session!'),
                           backgroundColor: AppColors.emerald,
                           behavior: SnackBarBehavior.floating,
                         ),
@@ -724,7 +734,7 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Failed to update rate: ')),
+                        SnackBar(content: Text('Failed to update rate: $e')),
                       );
                     }
                   } finally {
@@ -802,7 +812,7 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: upcoming.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (ctx, i) {
               final item = upcoming[i];
               final isSelected = DateUtils.isSameDay(item.date, _overviewSelectedDate!);
@@ -856,7 +866,7 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          '\ slots',
+                          '${item.timeSlots.length} slots',
                           style: TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w700,
@@ -912,7 +922,7 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
                           ),
                         ),
                         Text(
-                          '\ available slots for athletes',
+                          '${selectedEntry.timeSlots.length} available slots for athletes',
                           style: TextStyle(
                             fontSize: 11,
                             color: textSecondary,
@@ -1253,9 +1263,13 @@ class _ManageAvailabilityScreenState extends ConsumerState<ManageAvailabilityScr
   }
 
   Future<void> _publishWithScope(List<DateTime> targetDates) async {
+    final sortedSlots = _selectedSlots.toList()..sort();
+    if (sortedSlots.isEmpty && targetDates.any((d) => AvailabilityService.isWithin24Hours(d))) {
+      _showSnack('🔒 Action Blocked: Cannot clear availability within 24 hours of session time.', AppColors.danger);
+      return;
+    }
     setState(() => _saving = true);
     try {
-      final sortedSlots = _selectedSlots.toList()..sort();
       if (targetDates.length == 1) {
         await ref.read(availabilityServiceProvider).setAvailability(
           coachId: widget.coachId,

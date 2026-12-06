@@ -49,7 +49,7 @@ class _AppSearchBarState extends State<AppSearchBar> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bgColor = isDark ? AppColors.surface : AppColors.lightSurface;
     final borderColor = _focused
-        ? AppColors.primary
+        ? (isDark ? AppColors.primary : AppColors.lightBorderFocus)
         : (isDark ? AppColors.border : AppColors.lightBorder);
     final textColor = isDark ? AppColors.textPrimary : AppColors.lightTextPrimary;
     final hintColor = isDark ? AppColors.textTertiary : AppColors.lightTextTertiary;

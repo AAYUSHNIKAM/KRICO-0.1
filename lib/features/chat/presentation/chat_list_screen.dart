@@ -252,7 +252,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                                     _buildActiveContact(
                                       name: u.name,
                                       sport: u.role.name.toUpperCase(),
-                                      image: 'assets/avatars/coach_trainer.jpg',
+                                      photoUrl: u.photoUrl,
                                       isDark: isDark,
                                       onTap: () async {
                                         if (currentUid == null) return;
@@ -308,17 +308,21 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                         onSelected: (selected) {
                           if (selected) setState(() => _selectedFilterIndex = index);
                         },
-                        selectedColor: const Color(0xFFCCFF00),
+                        selectedColor: isDark ? AppColors.heroDarkCta : AppColors.heroLightCta,
                         backgroundColor: isDark ? const Color(0xFF131D31) : const Color(0xFFF1F5F9),
                         labelStyle: TextStyle(
-                          color: isSelected ? Colors.black : (isDark ? Colors.white70 : Colors.black87),
+                          color: isSelected
+                              ? (isDark ? AppColors.heroDarkCtaText : AppColors.heroLightCtaText)
+                              : (isDark ? Colors.white70 : Colors.black87),
                           fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                           fontSize: 12,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(100),
                           side: BorderSide(
-                            color: isSelected ? const Color(0xFFCCFF00) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                            color: isSelected
+                                ? (isDark ? AppColors.heroDarkCta : AppColors.heroLightCta)
+                                : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
                             width: 1,
                           ),
                         ),
@@ -335,20 +339,36 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                     final allUsersAsync = ref.watch(allUsersProvider);
                     final allUsers = allUsersAsync.asData?.value;
                     final Map<String, String> userNameMap = {};
+                    final Map<String, String> userRoleMap = {};
                     if (allUsers != null) {
                       for (final doc in allUsers.docs) {
                         final d = doc.data();
                         final name = d['name'] as String? ?? '';
+                        final role = (d['role'] as String? ?? '').toLowerCase();
                         userNameMap[doc.id] = name;
+                        userRoleMap[doc.id] = role;
                         final uidField = d['uid'] as String? ?? '';
-                        if (uidField.isNotEmpty) userNameMap[uidField] = name;
+                        if (uidField.isNotEmpty) {
+                          userNameMap[uidField] = name;
+                          userRoleMap[uidField] = role;
+                        }
                       }
                     }
 
                     final chatsFiltered = chats.where((c) {
+                      final otherUserId = c.participants.where((p) => p != userId).firstOrNull ?? '';
+                      final otherRole = userRoleMap[otherUserId] ?? '';
+                      if (_selectedFilterIndex == 1 && otherRole != 'coach') return false;
+                      if (_selectedFilterIndex == 2 && otherRole != 'player' && otherRole != 'parent') return false;
+                      if (_selectedFilterIndex == 3) {
+                        final lowerMsg = (c.lastMessage ?? '').toLowerCase();
+                        final isBookingChat = c.chatId.startsWith('booking_') ||
+                            lowerMsg.contains('booking') ||
+                            lowerMsg.contains('session');
+                        if (!isBookingChat) return false;
+                      }
                       if (_searchQuery.isEmpty) return true;
                       final matchMessage = (c.lastMessage?.toLowerCase().contains(_searchQuery) ?? false);
-                      final otherUserId = c.participants.where((p) => p != userId).firstOrNull ?? '';
                       final otherName = (userNameMap[otherUserId] ?? '').toLowerCase();
                       final matchName = otherName.contains(_searchQuery);
                       return matchMessage || matchName;
@@ -477,48 +497,53 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
   Widget _buildActiveContact({
     required String name,
     required String sport,
-    required String image,
+    String? image,
+    String? photoUrl,
     required bool isDark,
     required VoidCallback onTap,
   }) {
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+    final hasRemoteAvatar = photoUrl != null && photoUrl.isNotEmpty;
     return GestureDetector(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.only(right: 14),
         child: Column(
           children: [
-            Stack(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFCCFF00), width: 1.5),
-                  ),
-                  child: CircleAvatar(
-                    radius: 24,
-                    backgroundImage: AssetImage(image),
-                  ),
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isDark ? const Color(0xFFCCFF00) : AppColors.lightPrimary,
+                  width: 1.5,
                 ),
-                Positioned(
-                  bottom: 2,
-                  right: 2,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: isDark ? const Color(0xFF0F172A) : Colors.white, width: 2),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              child: CircleAvatar(
+                radius: 24,
+                backgroundColor: isDark ? const Color(0xFF1E293B) : AppColors.lightSurfaceSecondary,
+                backgroundImage: hasRemoteAvatar
+                    ? NetworkImage(photoUrl)
+                    : (image != null ? AssetImage(image) as ImageProvider : null),
+                child: (!hasRemoteAvatar && image == null)
+                    ? Text(
+                        initial,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : AppColors.lightPrimary,
+                        ),
+                      )
+                    : null,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               name.split(' ').first,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 11,
+                color: isDark ? Colors.white : AppColors.lightTextPrimary,
+              ),
             ),
           ],
         ),
